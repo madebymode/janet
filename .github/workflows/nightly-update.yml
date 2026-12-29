@@ -13,7 +13,7 @@ jobs:
       pull-requests: write
 
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check for Go version updates
         id: go-update
@@ -137,14 +137,14 @@ jobs:
             --title "chore: update Go version from ${OLD_VERSION} to ${NEW_VERSION}" \
             --body "This PR updates the Go version in go.mod.
 
-## Changes
-- Updated Go version from \`${OLD_VERSION}\` to \`${NEW_VERSION}\`
-- Ran \`go mod tidy\` to update dependencies
-- All tests passed
+          ## Changes
+          - Updated Go version from \`${OLD_VERSION}\` to \`${NEW_VERSION}\`
+          - Ran \`go mod tidy\` to update dependencies
+          - All tests passed
 
-## Release Notes
-See [Go ${NEW_VERSION} release notes](https://go.dev/doc/go${NEW_VERSION})
+          ## Release Notes
+          See [Go ${NEW_VERSION} release notes](https://go.dev/doc/go${NEW_VERSION})
 
----
-Generated automatically by the nightly-update workflow." \
+          ---
+          Generated automatically by the nightly-update workflow." \
             --base master

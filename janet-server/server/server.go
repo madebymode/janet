@@ -5,6 +5,7 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/signal"
@@ -58,7 +59,7 @@ type Server struct {
 	startTime   time.Time
 	router      *mux.Router
 	templates   map[string]*template.Template
-	webFS       embed.FS
+	webFS       fs.ReadFileFS
 	handlers    HandlerService
 	rateLimiter *rateLimiter
 }

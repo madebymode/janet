@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{.Title}} - Janet</title>
-    <link rel="stylesheet" href="/static/css/main.css">
+    <link rel="stylesheet" href="/static/css/main.css?v={{assetVersion "css/main.css"}}">
     <link rel="apple-touch-icon" href="/static/judge-192.jpg" />
     <link rel="icon" type="image/jpeg" sizes="48x48" href="/static/judge-48.jpg">
     <link rel="manifest" href="/static/manifest.json" />
@@ -30,7 +30,7 @@
         {{template "content" .}}
     </div>
 
-    <script src="/static/js/main.js"></script>
+    <script src="/static/js/main.js?v={{assetVersion "js/main.js"}}"></script>
     {{if .ExtraJS}}
         {{range .ExtraJS}}
             <script src="{{.}}"></script>

@@ -164,7 +164,7 @@ func (s *Server) attachmentsFileHandler() http.Handler {
 
 // handleReactApp serves the React application for SPA routing
 func (s *Server) handleReactApp(w http.ResponseWriter, r *http.Request) {
-	// Serve the React app for all non-API routes
+	w.Header().Set("Cache-Control", "no-cache")
 	if err := s.templates["app"].Execute(w, nil); err != nil {
 		s.logger.Err(err).Error("failed to execute React app template")
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)

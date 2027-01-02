@@ -1,7 +1,8 @@
+import { Link } from 'react-router-dom'
 import Avatar from './Avatar'
 import React, { useState, useEffect } from 'react'
 
-function LeaderboardTable({ data = [], loading, error, onUserClick, showClickHint = false }) {
+function LeaderboardTable({ data = [], loading, error, profile, onUserClick, showClickHint = false }) {
   // Mobile-responsive state
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768)
   
@@ -124,6 +125,7 @@ function LeaderboardTable({ data = [], loading, error, onUserClick, showClickHin
               data.map((user, index) => {
                 const username = user.username || user.Name || user.name || ''
                 const displayName = user.display_name || user.real_name || username
+                const Profile = profile && username ? Link : 'div'
                 const avatarUrl = user.avatar_url
                 const rank = user.rank || index + 1
                 const totalPoints = Number(user.total_points || user.totalPoints || user.Points || user.points || 0)
@@ -141,7 +143,9 @@ function LeaderboardTable({ data = [], loading, error, onUserClick, showClickHin
                       transition: 'background-color 0.2s ease',
                       minHeight: isMobile ? '56px' : 'auto'
                     }}
-                    onClick={() => onUserClick && onUserClick(username)}
+                    onClick={event => {
+                      if (!event.target.closest('a')) onUserClick?.(username)
+                    }}
                     onMouseEnter={(e) => {
                       if (onUserClick) {
                         e.currentTarget.style.backgroundColor = '#f8f9fa'
@@ -174,7 +178,7 @@ function LeaderboardTable({ data = [], loading, error, onUserClick, showClickHin
                       </div>
                     </td>
                     <td style={{ padding: mobileStyles.cellPadding }}>
-                      <div style={{
+                      <Profile to={profile?.(username)} className="overview-link" style={{
                         display: 'flex',
                         alignItems: 'center',
                         gap: isMobile ? '0.5rem' : '0.75rem'
@@ -204,7 +208,7 @@ function LeaderboardTable({ data = [], loading, error, onUserClick, showClickHin
                             </div>
                           )}
                         </div>
-                      </div>
+                      </Profile>
                     </td>
                     <td style={{ 
                       padding: mobileStyles.cellPadding, 

@@ -11,3 +11,11 @@ export function channelPath(channel, year, month) {
     name: channel.channel_name
   })
 }
+
+export function profilePath(username, year, month) {
+  return dashboardPath('users', year, month, {}, username)
+}
+
+export function popularPostsPath(username, year, month) {
+  return dashboardPath('popular', year, month, { user: username })
+}

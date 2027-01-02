@@ -1,8 +1,12 @@
+import { Link } from 'react-router-dom'
+import { profilePath } from '../links'
+import UserLink from '../components/UserLink'
+import LeaderboardHistory from '../components/LeaderboardHistory'
 import Avatar from '../components/Avatar'
 import React from 'react'
 import LeaderboardTable from '../components/LeaderboardTable'
 
-function LeaderboardPage({ selectedYear, selectedMonth = 0, onUserChange, leaderboardData, leaderboardLoading, leaderboardError, topGiversData, topGiversLoading, topGiversError }) {
+function LeaderboardPage({ availableYears, selectedYear, selectedMonth = 0, onUserChange, leaderboardData, leaderboardLoading, leaderboardError, topGiversData, topGiversLoading, topGiversError }) {
 
   const getYearLabel = () => {
     if (selectedMonth > 0) {
@@ -14,9 +18,12 @@ function LeaderboardPage({ selectedYear, selectedMonth = 0, onUserChange, leader
     return selectedYear.toString()
   }
 
-  const handleUserClick = (username) => {
-    onUserChange(username)
-  }
+  const profile = username => profilePath(username, selectedYear, selectedMonth)
+  const userLink = user => (
+    <UserLink username={user.username} year={selectedYear} month={selectedMonth}>
+      {user.display_name || user.real_name || user.username}
+    </UserLink>
+  )
 
   return (
     <div className="leaderboard-page">
@@ -47,6 +54,9 @@ function LeaderboardPage({ selectedYear, selectedMonth = 0, onUserChange, leader
         }}>
           See who's leading the karma race and recognize top contributors to team positivity.
         </p>
+        {availableYears?.length > 1 && (
+          <LeaderboardHistory years={availableYears} key={availableYears.join('-')} />
+        )}
       </div>
 
       <div style={{
@@ -98,7 +108,8 @@ function LeaderboardPage({ selectedYear, selectedMonth = 0, onUserChange, leader
               data={(leaderboardData?.users || []).slice(0, 25)} 
               loading={leaderboardLoading} 
               error={leaderboardError}
-              onUserClick={handleUserClick}
+              onUserClick={onUserChange}
+              profile={profile}
               showClickHint={true}
             />
           </div>
@@ -144,7 +155,7 @@ function LeaderboardPage({ selectedYear, selectedMonth = 0, onUserChange, leader
                 const avatarUrl = user.avatar_url
                 
                 return (
-                  <div
+                  <Link className="overview-link" to={profile(user.username)}
                     key={user.username}
                     style={{
                       padding: '1rem',
@@ -155,7 +166,6 @@ function LeaderboardPage({ selectedYear, selectedMonth = 0, onUserChange, leader
                       transition: 'transform 0.2s ease, box-shadow 0.2s ease',
                       position: 'relative'
                     }}
-                    onClick={() => handleUserClick(user.username)}
                     onMouseEnter={(e) => {
                       e.currentTarget.style.transform = 'translateY(-2px)'
                       e.currentTarget.style.boxShadow = '0 4px 15px rgba(0,0,0,0.1)'
@@ -207,7 +217,7 @@ function LeaderboardPage({ selectedYear, selectedMonth = 0, onUserChange, leader
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </Link>
                 )
               })}
             </div>
@@ -267,12 +277,7 @@ function LeaderboardPage({ selectedYear, selectedMonth = 0, onUserChange, leader
               {
                 icon: '👑',
                 label: 'Current Leader',
-                value: (() => {
-                  const leader = leaderboardData.users[0]
-                  if (!leader) return 'N/A'
-                  const displayName = leader.display_name || leader.real_name || leader.username
-                  return displayName.length > 20 ? `${displayName.substring(0, 20)}...` : displayName
-                })(),
+                value: userLink(leaderboardData.users[0]),
                 subtitle: `${Number(leaderboardData.users[0]?.total_points || 0).toLocaleString()} points`
               },
               {
@@ -295,9 +300,7 @@ function LeaderboardPage({ selectedYear, selectedMonth = 0, onUserChange, leader
                     (Number(user.transactions_received || 0) + Number(user.transactions_given || 0)) > 
                     (Number(max.transactions_received || 0) + Number(max.transactions_given || 0)) ? user : max
                   , leaderboardData.users[0]);
-                  if (!mostActiveUser) return 'N/A'
-                  const displayName = mostActiveUser.display_name || mostActiveUser.real_name || mostActiveUser.username
-                  return displayName.length > 20 ? `${displayName.substring(0, 20)}...` : displayName;
+                  return userLink(mostActiveUser)
                 })(),
                 subtitle: 'total transactions'
               }

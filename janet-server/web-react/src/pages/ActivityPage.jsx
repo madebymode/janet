@@ -1,5 +1,6 @@
+import SlackText from '../components/SlackText'
+import UserLink from '../components/UserLink'
 import { useSearchParams } from 'react-router-dom'
-import Avatar from '../components/Avatar'
 import React, { useState, useEffect } from 'react'
 import { useApi } from '../hooks/useApi'
 
@@ -16,7 +17,7 @@ const getEmojiFromName = (emojiName) => {
   return emojiMap[emojiName] || emojiName || '😀'
 }
 
-function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
+function ActivityPage({ selectedYear, selectedMonth = 0 }) {
   const [currentPage, setCurrentPage] = useState(1)
   const [fromUser, setFromUser] = useState('')
   const [toUser, setToUser] = useState('')
@@ -74,10 +75,6 @@ function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
     if (selectedYear === 0) return 'All Time'
     if (selectedYear === new Date().getFullYear()) return 'This Year'
     return selectedYear.toString()
-  }
-
-  const handleUserClick = (username) => {
-    onUserChange(username)
   }
 
   const handleSearch = () => {
@@ -507,45 +504,13 @@ function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
                   marginBottom: '0.25rem',
                   lineHeight: 1.4
                 }}>
-                  <span
-                    style={{
-                      fontWeight: '600',
-                      color: '#2c3e50',
-                      cursor: 'pointer',
-                      textDecoration: 'underline',
-                      textDecorationColor: 'transparent',
-                      transition: 'text-decoration-color 0.2s ease'
-                    }}
-                    onClick={() => handleUserClick(activity.from)}
-                    onMouseEnter={(e) => {
-                      e.target.style.textDecorationColor = '#667eea'
-                    }}
-                    onMouseLeave={(e) => {
-                      e.target.style.textDecorationColor = 'transparent'
-                    }}
-                  >
-                    <Avatar src={activity.fromAvatar} name={activity.from} size={22} />{' '}{activity.fromDisplayName || `@${activity.from}`}
-                  </span>
+                  <UserLink username={activity.from} year={selectedYear} month={selectedMonth} avatar={activity.fromAvatar} size={22}>
+                    {activity.fromDisplayName}
+                  </UserLink>
                   <span style={{ color: '#666', margin: '0 0.5rem' }}>gave</span>
-                  <span
-                    style={{
-                      fontWeight: '600',
-                      color: '#2c3e50',
-                      cursor: 'pointer',
-                      textDecoration: 'underline',
-                      textDecorationColor: 'transparent',
-                      transition: 'text-decoration-color 0.2s ease'
-                    }}
-                    onClick={() => handleUserClick(activity.to)}
-                    onMouseEnter={(e) => {
-                      e.target.style.textDecorationColor = '#667eea'
-                    }}
-                    onMouseLeave={(e) => {
-                      e.target.style.textDecorationColor = 'transparent'
-                    }}
-                  >
-                    <Avatar src={activity.toAvatar} name={activity.to} size={22} />{' '}{activity.toDisplayName || `@${activity.to}`}
-                  </span>
+                  <UserLink username={activity.to} year={selectedYear} month={selectedMonth} avatar={activity.toAvatar} size={22}>
+                    {activity.toDisplayName}
+                  </UserLink>
                   <span
                     style={{
                       color: activity.points > 0 ? '#27ae60' : '#e74c3c',
@@ -569,7 +534,7 @@ function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
                       ? `${activity.fromDisplayName || '@' + activity.from} added a ${getEmojiFromName('bangbang')} (doubling existing ${activity.points} pts)`
                       : activity.transactionType === 'reactji' && activity.emojiName
                         ? `Added a ${getEmojiFromName(activity.emojiName)} emoji reaction`
-                        : activity.reason
+                        : <SlackText text={activity.reason} />
                     }
                   </div>
                 )}

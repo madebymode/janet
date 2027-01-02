@@ -1,3 +1,4 @@
+import SlackText from '../components/SlackText'
 import { Link } from 'react-router-dom'
 import { channelPath, dashboardPath } from '../links'
 import Avatar from '../components/Avatar'
@@ -61,10 +62,9 @@ function MiniMessageCard({ message, index, profilePath }) {
           overflow: 'hidden',
           display: '-webkit-box',
           WebkitLineClamp: 3,
-          WebkitBoxOrient: 'vertical',
-          fontStyle: 'italic'
+          WebkitBoxOrient: 'vertical'
         }}>
-          "{message.text.length > 120 ? message.text.slice(0, 120) + '…' : message.text}"
+          <SlackText text={message.text} />
         </div>
       )}
       {(message.image_url || message.attachment_url) && (

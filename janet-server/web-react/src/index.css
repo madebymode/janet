@@ -1193,3 +1193,43 @@ button {
 .highlight-post .person { position: relative; z-index: 1; align-self: flex-start; }
 .slack-post { font-size: 0.8rem; color: #5144a0; }
 .slack-post::after { content: ''; position: absolute; inset: 0; }
+
+.user-link, .popular-posts-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  color: #45398a;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: #bbb4e4;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.user-link:hover, .popular-posts-link:hover { text-decoration-color: currentColor; }
+.popular-posts-link {
+  padding: .65rem 1rem;
+  background: #efedff;
+  border-radius: .65rem;
+}
+.user-directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: .5rem 1.5rem;
+  list-style: none;
+  margin-top: 1rem;
+}
+.user-directory li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .75rem 0;
+  border-top: 1px solid #e1e8f7;
+  text-align: left;
+}
+.user-directory li > a:last-child { color: #514395; font-size: .875rem; }
+.slack-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.slack-text strong { color: #784b00; background: #fff1c7; border-radius: .2rem; }
+.slack-text a { color: #2459a8; text-underline-offset: 2px; }
+.highlight-post .slack-text a { position: relative; z-index: 1; }

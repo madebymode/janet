@@ -77,7 +77,7 @@ function Dashboard() {
 
     switch (activeTab) {
       case 'leaderboard':
-        return <LeaderboardPage {...commonProps} leaderboardData={leaderboardData} leaderboardLoading={leaderboardLoading} leaderboardError={leaderboardError} topGiversData={topGiversData} topGiversLoading={topGiversLoading} topGiversError={topGiversError} />
+        return <LeaderboardPage {...commonProps} availableYears={availableYears} leaderboardData={leaderboardData} leaderboardLoading={leaderboardLoading} leaderboardError={leaderboardError} topGiversData={topGiversData} topGiversLoading={topGiversLoading} topGiversError={topGiversError} />
       case 'analytics':
         return <AnalyticsPage {...commonProps} />
       case 'activity':

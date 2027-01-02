@@ -1,5 +1,6 @@
+import UserLink from '../components/UserLink'
 import { Link } from 'react-router-dom'
-import { channelPath } from '../links'
+import { channelPath, popularPostsPath } from '../links'
 import Avatar from '../components/Avatar'
 import React from 'react'
 import { useApi } from '../hooks/useApi'
@@ -9,19 +10,21 @@ import LineChart from '../components/charts/LineChart'
 function UsersPage({ selectedYear, selectedMonth = 0, selectedUser, onUserChange, onYearChange }) {
   const monthParam = selectedMonth > 0 ? `&month=${selectedMonth}` : ''
 
-  // Get list of users for selection
-  const { data: leaderboard } = useApi(
+  const userKey = encodeURIComponent(selectedUser)
+
+  // Use the same period and eligible users as the leaderboard.
+  const { data: leaderboard, loading: usersLoading, error: usersError } = useApi(
     selectedYear === 0 && !selectedMonth
       ? '/api/leaderboard?limit=100'
-      : `/api/leaderboard?limit=100&year=${selectedYear}${monthParam}`
+      : `/api/leaderboard/${selectedYear}?limit=100${monthParam}`
   )
 
   // Get user-specific data by year (if year is selected) or all-time data
   const { data: userData, loading: userLoading } = useApi(
     selectedUser
       ? selectedYear === 0
-        ? `/api/user/${selectedUser}`
-        : `/api/user/${selectedUser}/${selectedYear}`
+        ? `/api/user/${userKey}`
+        : `/api/user/${userKey}/${selectedYear}`
       : null
   )
 
@@ -29,24 +32,24 @@ function UsersPage({ selectedYear, selectedMonth = 0, selectedUser, onUserChange
   const { data: userPointsOverTime, loading: monthlyLoading } = useApi(
     selectedUser
       ? selectedYear === 0
-        ? `/api/user/${selectedUser}/points-over-time/all`
-        : `/api/user/${selectedUser}/${selectedYear}/points-over-time`
+        ? `/api/user/${userKey}/points-over-time/all`
+        : `/api/user/${userKey}/${selectedYear}/points-over-time`
       : null
   )
 
   // Top channels for selected user
   const channelsUrl = selectedUser
     ? selectedYear === 0 && !selectedMonth
-      ? `/api/user/${selectedUser}/channels?limit=8`
-      : `/api/user/${selectedUser}/channels?limit=8&year=${selectedYear}${monthParam}`
+      ? `/api/user/${userKey}/channels?limit=8`
+      : `/api/user/${userKey}/channels?limit=8&year=${selectedYear}${monthParam}`
     : null
   const { data: userChannels, loading: channelsLoading } = useApi(channelsUrl)
 
   // Colluders involving selected user
   const colludersUrl = selectedUser
     ? selectedYear === 0 && !selectedMonth
-      ? `/api/user/${selectedUser}/colluders?limit=5`
-      : `/api/user/${selectedUser}/colluders?limit=5&year=${selectedYear}${monthParam}`
+      ? `/api/user/${userKey}/colluders?limit=5`
+      : `/api/user/${userKey}/colluders?limit=5&year=${selectedYear}${monthParam}`
     : null
   const { data: userColluders, loading: userColludersLoading } = useApi(colludersUrl)
 
@@ -135,6 +138,9 @@ function UsersPage({ selectedYear, selectedMonth = 0, selectedUser, onUserChange
               }}
             >
               <option value="">Choose a user...</option>
+              {selectedUser && !leaderboard?.users?.some(user => user.username === selectedUser) && (
+                <option value={selectedUser}>{selectedUser}</option>
+              )}
               {leaderboard?.users?.map(user => (
                 <option key={user.username} value={user.username}>
                   {user.username} ({(user.total_points || 0).toLocaleString()} points)
@@ -158,6 +164,11 @@ function UsersPage({ selectedYear, selectedMonth = 0, selectedUser, onUserChange
               <Avatar src={userData?.avatar_url} name={selectedUser} size={24} />
               Viewing: {selectedUser}
             </div>
+          )}
+          {selectedUser && (
+            <Link className="popular-posts-link" to={popularPostsPath(selectedUser, selectedYear, selectedMonth)}>
+              🔥 Show popular posts by @{selectedUser}
+            </Link>
           )}
         </div>
       </div>
@@ -370,13 +381,11 @@ function UsersPage({ selectedYear, selectedMonth = 0, selectedUser, onUserChange
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: c.top_channels?.length > 0 ? '0.5rem' : 0 }}>
                           <span style={{ fontSize: '1.1rem', flexShrink: 0 }}>{medals[i] || `#${i + 1}`}</span>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flex: 1, flexWrap: 'wrap', minWidth: 0 }}>
-                            <Avatar src={c.user1_avatar} name={name1} size={22} />
-                            <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.9rem' }}>{name1}</span>
+                            <UserLink username={c.user1} year={selectedYear} month={selectedMonth} avatar={c.user1_avatar} size={22}>{name1}</UserLink>
                             <span style={{ color: '#667eea', fontWeight: '600', fontSize: '0.82rem' }}>{c.user1_to_user2.toLocaleString()} pts</span>
                             <span style={{ color: '#999', fontSize: '0.85rem' }}>⇄</span>
                             <span style={{ color: '#667eea', fontWeight: '600', fontSize: '0.82rem' }}>{c.user2_to_user1.toLocaleString()} pts</span>
-                            <Avatar src={c.user2_avatar} name={name2} size={22} />
-                            <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.9rem' }}>{name2}</span>
+                            <UserLink username={c.user2} year={selectedYear} month={selectedMonth} avatar={c.user2_avatar} size={22}>{name2}</UserLink>
                           </div>
                           <div style={{
                             background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -501,31 +510,21 @@ function UsersPage({ selectedYear, selectedMonth = 0, selectedUser, onUserChange
           border: '1px solid #f0f0f0',
           textAlign: 'center'
         }}>
-          <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>👤</div>
-          <h3 style={{
-            fontSize: '1.3rem',
-            color: '#2c3e50',
-            marginBottom: '0.5rem'
-          }}>
-            Select a User to View Statistics
-          </h3>
-          <p style={{
-            color: '#666',
-            fontSize: '1rem',
-            marginBottom: '1.5rem'
-          }}>
-            Choose from the dropdown above to explore individual user performance, 
-            track their karma journey, and see detailed analytics.
-          </p>
-          <div style={{
-            background: '#f8f9fa',
-            padding: '1rem',
-            borderRadius: '8px',
-            fontSize: '0.875rem',
-            color: '#666'
-          }}>
-            💡 Users are sorted by total points in the dropdown for easy browsing
-          </div>
+          <h3>Browse users · {getYearLabel()}</h3>
+          {usersLoading ? <p>Loading users…</p> : usersError ? <p role="alert">Couldn’t load users.</p>
+            : !leaderboard?.users?.length ? <p>No users for this period.</p> : (
+              <ul className="user-directory">
+                {leaderboard.users.map(user => (
+                  <li key={user.username}>
+                    <UserLink username={user.username} year={selectedYear} month={selectedMonth} avatar={user.avatar_url} size={32}>
+                      {user.display_name || user.real_name || `@${user.username}`}
+                    </UserLink>
+                    <Link to={popularPostsPath(user.username, selectedYear, selectedMonth)}
+                      aria-label={`Popular posts by @${user.username}`}>Popular posts</Link>
+                  </li>
+                ))}
+              </ul>
+            )}
         </div>
       )}
     </div>

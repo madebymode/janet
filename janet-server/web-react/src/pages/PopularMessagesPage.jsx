@@ -1,4 +1,5 @@
-import Avatar from '../components/Avatar'
+import SlackText from '../components/SlackText'
+import UserLink from '../components/UserLink'
 import React from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useApi } from '../hooks/useApi'
@@ -160,7 +161,7 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0 }) {
 
   const { data: messages, loading, error } = useApi(
     selectedYear !== null
-      ? `/api/stats/popular-messages?limit=${pageSize}&offset=${page * pageSize}&year=${selectedYear === 0 ? '' : selectedYear}${monthParam}&include_meta=1${userFilter ? `&user=${userFilter}` : ''}${minReactions > 0 ? `&min_reactions=${minReactions}` : ''}${mediaOnly ? '&has_media=1' : ''}${funnyBias ? '&funny_bias=1' : ''}`
+      ? `/api/stats/popular-messages?limit=${pageSize}&offset=${page * pageSize}&year=${selectedYear === 0 ? '' : selectedYear}${monthParam}&include_meta=1${userFilter ? `&user=${encodeURIComponent(userFilter)}` : ''}${minReactions > 0 ? `&min_reactions=${minReactions}` : ''}${mediaOnly ? '&has_media=1' : ''}${funnyBias ? '&funny_bias=1' : ''}`
       : null,
     [selectedYear, selectedMonth, userFilter, page, minReactions, mediaOnly, funnyBias]
   )
@@ -214,7 +215,6 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0 }) {
   }
 
   if (!list || list.length === 0) {
-    const filterLabel = userFilter ? `@${userFilter}` : 'this period'
     return (
       <div style={{
         textAlign: 'center',
@@ -225,7 +225,9 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0 }) {
       }}>
         <p style={{ fontSize: '3rem', margin: '0 0 1rem 0' }}>🧵</p>
         <p style={{ color: '#666', margin: 0 }}>
-          No popular messages for {filterLabel}
+          No popular messages for {userFilter
+            ? <UserLink username={userFilter} year={selectedYear} month={selectedMonth} />
+            : 'this period'}
         </p>
       </div>
     )
@@ -419,6 +421,9 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0 }) {
               }}
             >
               <option value="">All users</option>
+              {userFilter && !leaderboard?.users?.some(user => user.username === userFilter) && (
+                <option value={userFilter}>@{userFilter}</option>
+              )}
               {leaderboard?.users
                 ?.slice()
                 .sort((a, b) => a.username.localeCompare(b.username))
@@ -497,7 +502,7 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0 }) {
               gap: '0.5rem'
             }}>
               <span>✅</span>
-              Filtering: @{userFilter}
+              Filtering: <UserLink username={userFilter} year={selectedYear} month={selectedMonth} />
             </div>
           )}
           {minReactions > 0 && (
@@ -565,7 +570,8 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0 }) {
               transition: 'all 0.3s ease',
               cursor: message.permalink ? 'pointer' : 'default'
             }}
-            onClick={() => {
+            onClick={event => {
+              if (event.target.closest('a, button, video')) return
               if (message.permalink) {
                 window.open(message.permalink, '_blank', 'noopener,noreferrer')
               }
@@ -653,12 +659,8 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0 }) {
                     marginBottom: '0.75rem',
                     color: '#555'
                   }}>
-                    <Avatar src={message.author_avatar} name={message.author_name} />
-                    {message.author_name && (
-                      <span style={{ fontWeight: '600' }}>
-                        @{message.author_name}
-                      </span>
-                    )}
+                    <UserLink username={message.author_name} year={selectedYear} month={selectedMonth}
+                      avatar={message.author_avatar} size={28} />
                     {message.pending_details && (
                       <span style={{
                         marginLeft: '0.5rem',
@@ -682,7 +684,6 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0 }) {
                     padding: '1rem',
                     borderRadius: '8px',
                     marginBottom: '0.75rem',
-                    fontStyle: 'italic',
                     color: '#555',
                     lineHeight: '1.5',
                     borderLeft: '3px solid #667eea',
@@ -690,7 +691,7 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0 }) {
                     wordBreak: 'break-word',
                     whiteSpace: 'pre-wrap'
                   }}>
-                    "{message.text}"
+                    <SlackText text={message.text} />
                   </div>
                 )}
 
@@ -761,7 +762,7 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0 }) {
                 )}
 
                 {message.permalink && (
-                  <div style={{
+                  <a href={message.permalink} target="_blank" rel="noopener noreferrer" style={{
                     display: 'flex',
                     alignItems: 'center',
                     gap: '0.5rem',
@@ -770,8 +771,8 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0 }) {
                     fontWeight: '500'
                   }}>
                     <span>🔗</span>
-                    <span>Click to view message in Slack</span>
-                  </div>
+                    <span>View message in Slack</span>
+                  </a>
                 )}
               </div>
             </div>

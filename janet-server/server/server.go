@@ -22,6 +22,7 @@ import (
 
 // HandlerService interface for API handlers
 type HandlerService interface {
+	HandleAPIAvatar(w http.ResponseWriter, r *http.Request)
 	HandleAPILeaderboard(w http.ResponseWriter, r *http.Request)
 	HandleAPICurrentLeaderboard(w http.ResponseWriter, r *http.Request)
 	HandleAPIYearlyLeaderboard(w http.ResponseWriter, r *http.Request)

@@ -28,6 +28,7 @@ func (s *Server) setupRoutes() {
 
 	// Public API routes
 	api := s.router.PathPrefix("/api").Subrouter()
+	api.HandleFunc("/avatars/{identity}", s.handlers.HandleAPIAvatar).Methods("GET", "HEAD")
 	api.HandleFunc("/leaderboard", s.handlers.HandleAPILeaderboard).Methods("GET")
 	api.HandleFunc("/leaderboard/current", s.handlers.HandleAPICurrentLeaderboard).Methods("GET")
 	api.HandleFunc("/leaderboard/{year:[0-9]+}", s.handlers.HandleAPIYearlyLeaderboard).Methods("GET")

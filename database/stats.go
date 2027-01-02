@@ -399,10 +399,13 @@ func (ss *StatsService) GetKarmaDistributionByYearMonth(year, month int) ([]map[
 	return response, nil
 }
 
+// Live events store Slack IDs. Older imports may only have a name.
+const channelKeySQL = "COALESCE(NULLIF(channel_id, ''), NULLIF(channel_name, ''))"
+
 // GetTopChannels returns the most active channels by transaction count for a given year+month (month=0 means full year, year=0 means all time).
 func (ss *StatsService) GetTopChannels(year, month, limit int) ([]*ChannelStats, error) {
 	args := []interface{}{}
-	conds := []string{"channel_name IS NOT NULL", "channel_name != ''"}
+	conds := []string{channelKeySQL + " IS NOT NULL"}
 
 	if year > 0 {
 		args = append(args, year)
@@ -416,11 +419,11 @@ func (ss *StatsService) GetTopChannels(year, month, limit int) ([]*ChannelStats,
 	where := "WHERE " + strings.Join(conds, " AND ")
 	args = append(args, limit)
 	query := fmt.Sprintf(`
-		SELECT channel_name, COUNT(*) as transaction_count, SUM(CASE WHEN points > 0 THEN points ELSE 0 END) as total_points
+		SELECT `+channelKeySQL+`, COUNT(*) as transaction_count, SUM(CASE WHEN points > 0 THEN points ELSE 0 END) as total_points
 		FROM karma_transactions
 		%s
-		GROUP BY channel_name
-		ORDER BY transaction_count DESC
+		GROUP BY 1
+		ORDER BY transaction_count DESC, 1
 		LIMIT $%d
 	`, where, len(args))
 

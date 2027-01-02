@@ -15,14 +15,14 @@ func NewFactsService(db *V2DB) *FactsService {
 // fetchColluderTopChannels returns the top channels (by transaction count) where user1 and user2 exchanged karma.
 func (s *FactsService) fetchColluderTopChannels(user1, user2 string, year, month int) ([]*ChannelExchange, error) {
 	query := `
-		SELECT channel_name, COUNT(*) AS cnt
+		SELECT ` + channelKeySQL + `, COUNT(*) AS cnt
 		FROM karma_transactions
 		WHERE points > 0
 		  AND ((from_user = $1 AND to_user = $2) OR (from_user = $2 AND to_user = $1))
-		  AND channel_name IS NOT NULL AND channel_name != ''
+		  AND ` + channelKeySQL + ` IS NOT NULL
 		  AND ($3 = 0 OR year = $3)
 		  AND ($4 = 0 OR EXTRACT(MONTH FROM timestamp) = $4)
-		GROUP BY channel_name
+		GROUP BY 1
 		ORDER BY cnt DESC
 		LIMIT 3
 	`
@@ -148,10 +148,10 @@ func (s *FactsService) GetFunFacts(year int) (*FunFacts, error) {
 	var channelName sql.NullString
 	var channelCount int
 	chanRow := s.db.SQL.QueryRow(`
-		SELECT channel_name, COUNT(*) AS cnt
+		SELECT `+channelKeySQL+`, COUNT(*) AS cnt
 		FROM karma_transactions
-		WHERE (`+yearCond+`) AND channel_name IS NOT NULL AND channel_name != ''
-		GROUP BY channel_name ORDER BY cnt DESC LIMIT 1
+		WHERE (`+yearCond+`) AND `+channelKeySQL+` IS NOT NULL
+		GROUP BY 1 ORDER BY cnt DESC LIMIT 1
 	`, year)
 	if err := chanRow.Scan(&channelName, &channelCount); err == nil && channelName.Valid {
 		f.MostActiveChannel = &channelName.String
@@ -162,9 +162,9 @@ func (s *FactsService) GetFunFacts(year int) (*FunFacts, error) {
 
 	// Total unique channels
 	uniqueChanRow := s.db.SQL.QueryRow(`
-		SELECT COUNT(DISTINCT channel_name)
+		SELECT COUNT(DISTINCT `+channelKeySQL+`)
 		FROM karma_transactions
-		WHERE (`+yearCond+`) AND channel_name IS NOT NULL AND channel_name != ''
+		WHERE (`+yearCond+`) AND `+channelKeySQL+` IS NOT NULL
 	`, year)
 	if err := uniqueChanRow.Scan(&f.TotalUniqueChannels); err != nil && err != sql.ErrNoRows {
 		return nil, err
@@ -272,10 +272,10 @@ func (s *FactsService) GetFunFactsByYearMonth(year, month int) (*FunFacts, error
 	var channelName sql.NullString
 	var channelCount int
 	chanRow := s.db.SQL.QueryRow(`
-		SELECT channel_name, COUNT(*) AS cnt
+		SELECT `+channelKeySQL+`, COUNT(*) AS cnt
 		FROM karma_transactions
-		WHERE (`+cond+`) AND channel_name IS NOT NULL AND channel_name != ''
-		GROUP BY channel_name ORDER BY cnt DESC LIMIT 1
+		WHERE (`+cond+`) AND `+channelKeySQL+` IS NOT NULL
+		GROUP BY 1 ORDER BY cnt DESC LIMIT 1
 	`, year, month)
 	if err := chanRow.Scan(&channelName, &channelCount); err == nil && channelName.Valid {
 		f.MostActiveChannel = &channelName.String
@@ -285,9 +285,9 @@ func (s *FactsService) GetFunFactsByYearMonth(year, month int) (*FunFacts, error
 	}
 
 	uniqueChanRow := s.db.SQL.QueryRow(`
-		SELECT COUNT(DISTINCT channel_name)
+		SELECT COUNT(DISTINCT `+channelKeySQL+`)
 		FROM karma_transactions
-		WHERE (`+cond+`) AND channel_name IS NOT NULL AND channel_name != ''
+		WHERE (`+cond+`) AND `+channelKeySQL+` IS NOT NULL
 	`, year, month)
 	if err := uniqueChanRow.Scan(&f.TotalUniqueChannels); err != nil && err != sql.ErrNoRows {
 		return nil, err
@@ -299,13 +299,13 @@ func (s *FactsService) GetFunFactsByYearMonth(year, month int) (*FunFacts, error
 // GetUserTopChannels returns the most active channels for a user (year=0 means all-time, month=0 means all months).
 func (s *FactsService) GetUserTopChannels(username string, year, month, limit int) ([]*ChannelStats, error) {
 	query := `
-		SELECT channel_name, COUNT(*) AS transaction_count, COALESCE(SUM(points), 0) AS total_points
+		SELECT ` + channelKeySQL + `, COUNT(*) AS transaction_count, COALESCE(SUM(points), 0) AS total_points
 		FROM karma_transactions
 		WHERE (from_user = $1 OR to_user = $1)
-		  AND channel_name IS NOT NULL AND channel_name != ''
+		  AND ` + channelKeySQL + ` IS NOT NULL
 		  AND ($2 = 0 OR year = $2)
 		  AND ($3 = 0 OR EXTRACT(MONTH FROM timestamp) = $3)
-		GROUP BY channel_name
+		GROUP BY 1
 		ORDER BY transaction_count DESC
 		LIMIT $4
 	`

@@ -7,6 +7,14 @@ import (
 	"github.com/troyxmccall/janet/database"
 )
 
+func (h *Handler) HandleAPIAvatar(w http.ResponseWriter, r *http.Request) {
+	if h.slack == nil {
+		http.NotFound(w, r)
+		return
+	}
+	h.slack.ServeAvatar(w, r, mux.Vars(r)["identity"])
+}
+
 // HandleAPIUser handles requests for individual user information
 func (h *Handler) HandleAPIUser(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
@@ -29,6 +37,9 @@ func (h *Handler) HandleAPIUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.slack != nil {
+		h.slack.EnrichUsersWithSlackInfo([]*database.UserSummary{summary})
+	}
 	writeJSON(w, http.StatusOK, summary)
 }
 
@@ -61,6 +72,9 @@ func (h *Handler) HandleAPIUserByYear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.slack != nil {
+		h.slack.EnrichUsersWithSlackInfo([]*database.UserSummary{user})
+	}
 	writeJSON(w, http.StatusOK, user)
 }
 

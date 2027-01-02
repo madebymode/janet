@@ -106,7 +106,7 @@ func TestEnrichUsersWithSlackInfoFetchesUserListOnceForMisses(t *testing.T) {
 	if users[0].RealName == nil || *users[0].RealName != "Alice Adams" {
 		t.Fatalf("expected alice real name from Slack, got %#v", users[0].RealName)
 	}
-	if users[0].AvatarURL == nil || *users[0].AvatarURL != "https://example.com/alice.png" {
+	if users[0].AvatarURL == nil || *users[0].AvatarURL != "/api/avatars/U1" {
 		t.Fatalf("expected alice avatar from Slack, got %#v", users[0].AvatarURL)
 	}
 	if users[0].IsDeleted {

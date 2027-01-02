@@ -36,7 +36,7 @@ func (h *Handler) HandleAPIRecentActivity(w http.ResponseWriter, r *http.Request
 	}
 
 	page, err := h.db.GetRecentActivityPage(database.RecentActivityFilter{
-		Limit:    limit,
+		Channel: r.URL.Query().Get("channel"), Kind: r.URL.Query().Get("type"), Limit: limit,
 		Offset:   offset,
 		Year:     year,
 		Month:    month,

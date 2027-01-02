@@ -473,6 +473,18 @@ func (ts *TransactionService) GetRecentActivityPage(filter RecentActivityFilter)
 		baseArgs = append(baseArgs, filter.Month)
 		conditions = append(conditions, "EXTRACT(MONTH FROM timestamp) = $"+strconv.Itoa(len(baseArgs)))
 	}
+	if filter.Channel != "" {
+		baseArgs = append(baseArgs, filter.Channel)
+		conditions = append(conditions, channelKeySQL+" = $"+strconv.Itoa(len(baseArgs)))
+	}
+	switch filter.Kind {
+	case "positive":
+		conditions = append(conditions, "points > 0")
+	case "negative":
+		conditions = append(conditions, "points < 0")
+	case "emoji":
+		conditions = append(conditions, "transaction_type = 'reactji'")
+	}
 	if filter.FromUser != "" {
 		baseArgs = append(baseArgs, "%"+filter.FromUser+"%")
 		conditions = append(conditions, "from_user ILIKE $"+strconv.Itoa(len(baseArgs)))

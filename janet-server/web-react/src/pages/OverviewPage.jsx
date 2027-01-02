@@ -1,10 +1,13 @@
+import { Link } from 'react-router-dom'
+import { channelPath, dashboardPath } from '../links'
+import Avatar from '../components/Avatar'
 import React from 'react'
 import { useApi } from '../hooks/useApi'
 import StatCard from '../components/StatCard'
 import PieChart from '../components/charts/PieChart'
 import LineChart from '../components/charts/LineChart'
 
-function MiniMessageCard({ message, index }) {
+function MiniMessageCard({ message, index, profilePath }) {
   const formatTs = (id) => {
     const s = Number.parseFloat(id)
     if (!Number.isFinite(s)) return ''
@@ -15,7 +18,7 @@ function MiniMessageCard({ message, index }) {
 
   return (
     <div
-      onClick={() => message.permalink && window.open(message.permalink, '_blank', 'noopener,noreferrer')}
+      className="highlight-post"
       style={{
         background: 'white',
         borderRadius: '10px',
@@ -45,12 +48,10 @@ function MiniMessageCard({ message, index }) {
         </span>
       </div>
       {message.author_name && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          {message.author_avatar && (
-            <img src={message.author_avatar} alt={message.author_name} style={{ width: '20px', height: '20px', borderRadius: '50%' }} />
-          )}
+        <Link className="overview-link person" to={profilePath}>
+          <Avatar src={message.author_avatar} name={message.author_name} size={20} />
           <span style={{ fontWeight: '600', fontSize: '0.85rem', color: '#444' }}>@{message.author_name}</span>
-        </div>
+        </Link>
       )}
       {message.text && (
         <div style={{
@@ -83,6 +84,11 @@ function MiniMessageCard({ message, index }) {
           {message.reaction_count} reaction{message.reaction_count !== 1 ? 's' : ''}
         </span>
       </div>
+      {message.permalink && (
+        <a className="slack-post" href={message.permalink} target="_blank" rel="noopener noreferrer">
+          Open in Slack ↗
+        </a>
+      )}
     </div>
   )
 }
@@ -110,6 +116,8 @@ function SpotlightCard({ icon, label, children, accent }) {
 }
 
 function OverviewPage({ selectedYear, selectedMonth = 0 }) {
+  const path = (tab, filters) => dashboardPath(tab, selectedYear, selectedMonth, filters)
+  const profile = username => dashboardPath('users', selectedYear, selectedMonth, {}, username)
   const monthParam = selectedMonth > 0 ? `&month=${selectedMonth}` : ''
   const yearParam = selectedYear === 0 ? '' : `year=${selectedYear}`
   const statsUrl = selectedYear === 0 && !selectedMonth
@@ -129,12 +137,12 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
       : `/api/stats/points-over-time?year=${selectedYear}`
   )
 
-  const highlightYear = selectedYear === 0 ? new Date().getFullYear() : selectedYear
+  const highlightYear = selectedYear || 'All Time'
   const { data: funnyHighlights, loading: highlightsLoading } = useApi(
-    `/api/stats/popular-messages?limit=4&funny_bias=1&year=${highlightYear}${monthParam}&include_meta=1`
+    `/api/stats/popular-messages?limit=4&funny_bias=1&include_meta=1${yearParam ? `&${yearParam}` : ''}${monthParam}`
   )
 
-  const { data: topChannelsData, loading: channelsLoading } = useApi(
+  const { data: topChannelsData, loading: channelsLoading, error: channelsError } = useApi(
     selectedYear === 0 && !selectedMonth
       ? '/api/stats/top-channels?limit=8'
       : `/api/stats/top-channels?limit=8&${yearParam}${monthParam}`
@@ -246,7 +254,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
               +{biggestEvent.points.toLocaleString()} pts
             </div>
             <div style={{ fontSize: '0.9rem', color: '#444', lineHeight: '1.4' }}>
-              <strong>@{biggestEvent.from_user}</strong> → <strong>@{biggestEvent.to_user}</strong>
+              <Link className="overview-link person" to={profile(biggestEvent.from_user)}><strong>@{biggestEvent.from_user}</strong></Link> → <Link className="overview-link person" to={profile(biggestEvent.to_user)}><strong>@{biggestEvent.to_user}</strong></Link>
             </div>
             {biggestEvent.reason && (
               <div style={{
@@ -267,19 +275,19 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
         {topColluder && (
           <SpotlightCard icon="🤝" label="Top Karma Colluders" accent="#667eea">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-              {topColluder.user1_avatar && (
-                <img src={topColluder.user1_avatar} alt="" style={{ width: '28px', height: '28px', borderRadius: '50%' }} />
-              )}
-              <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.95rem' }}>
-                {topColluder.user1_display_name || `@${topColluder.user1}`}
-              </span>
+              <Link className="overview-link person" to={profile(topColluder.user1)}>
+                <Avatar src={topColluder.user1_avatar} name={topColluder.user1} size={28} />
+                <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.95rem' }}>
+                  {topColluder.user1_display_name || `@${topColluder.user1}`}
+                </span>
+              </Link>
               <span style={{ color: '#999', fontSize: '0.9rem' }}>⇄</span>
-              {topColluder.user2_avatar && (
-                <img src={topColluder.user2_avatar} alt="" style={{ width: '28px', height: '28px', borderRadius: '50%' }} />
-              )}
-              <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.95rem' }}>
-                {topColluder.user2_display_name || `@${topColluder.user2}`}
-              </span>
+              <Link className="overview-link person" to={profile(topColluder.user2)}>
+                <Avatar src={topColluder.user2_avatar} name={topColluder.user2} size={28} />
+                <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.95rem' }}>
+                  {topColluder.user2_display_name || `@${topColluder.user2}`}
+                </span>
+              </Link>
             </div>
             <div style={{ fontSize: '1.4rem', fontWeight: '800', color: '#667eea', lineHeight: 1 }}>
               {topColluder.total_exchange.toLocaleString()} pts
@@ -350,6 +358,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
         <StatCard
           icon="👥"
           title="Community Members"
+          to={path('users')}
           value={stats?.totalUsers || 0}
           loading={statsLoading}
           error={statsError}
@@ -359,6 +368,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
         <StatCard
           icon="⭐"
           title="Karma Points"
+          to={path('leaderboard')}
           value={stats?.totalPoints || 0}
           loading={statsLoading}
           error={statsError}
@@ -368,6 +378,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
         <StatCard
           icon="🔄"
           title="Interactions"
+          to={path('activity')}
           value={stats?.totalTransactions || 0}
           loading={statsLoading}
           error={statsError}
@@ -395,6 +406,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
         <StatCard
           icon="😊"
           title="Positivity Rate"
+          to={path('analytics')}
           value={positivityRate !== null ? `${positivityRate}%` : '—'}
           loading={statsLoading}
           subtitle="Good vibes ratio"
@@ -403,6 +415,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
         <StatCard
           icon="📊"
           title="Avg Points / Member"
+          to={path('leaderboard')}
           value={stats?.avgPointsPerUser ? Math.round(stats.avgPointsPerUser).toLocaleString() : '—'}
           loading={statsLoading}
           subtitle={`Per active member`}
@@ -411,6 +424,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
         <StatCard
           icon="👍"
           title="Positive Karma"
+          to={path('activity', { type: 'positive' })}
           value={stats?.positiveTransactions || 0}
           loading={statsLoading}
           subtitle="++ transactions"
@@ -419,6 +433,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
         <StatCard
           icon="👎"
           title="Negative Karma"
+          to={path('activity', { type: 'negative' })}
           value={stats?.negativeTransactions || 0}
           loading={statsLoading}
           subtitle="-- transactions"
@@ -446,8 +461,8 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
           }}>
             <span>🏆</span> Top 5 — {getYearLabel()}
           </h3>
-          <a
-            href={`/leaderboard/${selectedYear === 0 ? 'all' : selectedYear}${selectedMonth > 0 ? `?month=${selectedMonth}` : ''}`}
+          <Link
+            to={path('leaderboard')}
             style={{
               background: 'linear-gradient(135deg, #ff9800 0%, #f44336 100%)',
               color: 'white',
@@ -460,7 +475,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
             }}
           >
             Full Board →
-          </a>
+          </Link>
         </div>
         {miniLbLoading ? (
           <div style={{ color: '#e65100', fontSize: '0.95rem' }}>Loading...</div>
@@ -468,7 +483,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
           const displayName = user.display_name || user.real_name || user.username
           const medals = ['🥇', '🥈', '🥉']
           return (
-            <div key={user.username} style={{
+            <Link className="overview-link" to={profile(user.username)} key={user.username} style={{
               background: 'white',
               borderRadius: '10px',
               padding: '0.6rem 1rem',
@@ -479,10 +494,10 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
               gap: '0.75rem'
             }}>
               <span style={{ fontSize: '1.1rem', flexShrink: 0 }}>{medals[i] || `#${i + 1}`}</span>
-              {user.avatar_url && <img src={user.avatar_url} alt={displayName} style={{ width: '28px', height: '28px', borderRadius: '50%', flexShrink: 0 }} />}
+              <Avatar src={user.avatar_url} name={displayName} size={28} />
               <span style={{ fontWeight: '700', color: '#e65100', flex: 1, fontSize: '0.9rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayName}</span>
               <span style={{ fontSize: '0.9rem', fontWeight: '700', color: '#f57c00', flexShrink: 0 }}>{Number(user.total_points || 0).toLocaleString()} pts</span>
-            </div>
+            </Link>
           )
         })}
       </div>
@@ -507,8 +522,8 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
           }}>
             <span>😂</span> Recent Funny Highlights ({highlightYear})
           </h3>
-          <a
-            href={`/popular/${highlightYear}?funny_bias=1`}
+          <Link
+            to={path('popular', { funny_bias: 1 })}
             style={{
               background: 'linear-gradient(135deg, #e91e63 0%, #9c27b0 100%)',
               color: 'white',
@@ -521,7 +536,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
             }}
           >
             See All →
-          </a>
+          </Link>
         </div>
         {highlightsLoading ? (
           <div style={{ color: '#c2185b', fontSize: '0.95rem', padding: '1rem 0' }}>Loading highlights...</div>
@@ -532,7 +547,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
             gap: '0.75rem'
           }}>
             {highlightList.slice(0, 4).map((msg, i) => (
-              <MiniMessageCard key={`${msg.channel_id}-${msg.message_id}`} message={msg} index={i} />
+              <MiniMessageCard key={`${msg.channel_id}-${msg.message_id}`} message={msg} index={i} profilePath={profile(msg.author_name)} />
             ))}
           </div>
         ) : (
@@ -541,8 +556,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
       </div>
 
       {/* Top Channels */}
-      {(channelsLoading || (topChannelsData?.channels?.length > 0)) && (
-        <div style={{
+        <div id="channels" style={{
           background: 'linear-gradient(135deg, #f0fff4 0%, #e8f5e9 100%)',
           borderRadius: '14px',
           padding: '1.5rem',
@@ -565,6 +579,10 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
           </p>
           {channelsLoading ? (
             <div style={{ color: '#388e3c', fontSize: '0.95rem' }}>Loading...</div>
+          ) : channelsError ? (
+            <p role="alert">Could not load channel activity.</p>
+          ) : !topChannelsData?.channels?.length ? (
+            <p>No channel activity for this period. {selectedYear !== 0 && <Link to="/overview/all#channels">View all time</Link>}</p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {topChannelsData.channels.map((ch, i) => {
@@ -572,14 +590,14 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
                 const pct = Math.round((ch.transaction_count / maxCount) * 100)
                 const medals = ['🥇', '🥈', '🥉']
                 return (
-                  <div key={ch.channel_name} style={{
+                  <Link className="overview-link" to={channelPath(ch, selectedYear, selectedMonth)} key={ch.channel_key || ch.channel_name} style={{
                     background: 'white',
                     borderRadius: '10px',
                     padding: '0.6rem 1rem',
                     border: '1px solid #c8e6c9',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '0.75rem'
+                    gap: '0.75rem', flexWrap: 'wrap'
                   }}>
                     <span style={{ fontSize: '1rem', flexShrink: 0 }}>{medals[i] || `#${i + 1}`}</span>
                     <span style={{ fontWeight: '700', color: '#1b5e20', fontSize: '0.95rem', minWidth: '120px' }}>#{ch.channel_name}</span>
@@ -588,13 +606,12 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
                     </div>
                     <span style={{ fontSize: '0.85rem', color: '#388e3c', fontWeight: '600', flexShrink: 0 }}>{ch.transaction_count.toLocaleString()} txns</span>
                     <span style={{ fontSize: '0.8rem', color: '#81c784', flexShrink: 0 }}>{ch.total_points.toLocaleString()} pts</span>
-                  </div>
+                  </Link>
                 )
               })}
             </div>
           )}
         </div>
-      )}
 
       {/* All Colluders */}
       {(colludersLoading || (colludersData?.colluders?.length > 1)) && (
@@ -614,7 +631,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
             alignItems: 'center',
             gap: '0.5rem'
           }}>
-            <span>🤝</span> Top Colluders
+            <span>🤝</span> <Link className="overview-link" to={path('analytics')}>Top Colluders →</Link>
           </h3>
           <p style={{ margin: '0 0 1rem 0', fontSize: '0.85rem', color: '#3949ab' }}>
             Pairs with the highest mutual karma exchange — they're clearly in cahoots.
@@ -641,13 +658,17 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
                   }}>
                     <span style={{ fontSize: '1.2rem', flexShrink: 0 }}>{medals[i] || `#${i + 1}`}</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flex: 1, flexWrap: 'wrap', minWidth: 0 }}>
-                      {c.user1_avatar && <img src={c.user1_avatar} alt={name1} style={{ width: '24px', height: '24px', borderRadius: '50%' }} />}
-                      <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.9rem' }}>{name1}</span>
+                      <Link className="overview-link person" to={profile(c.user1)}>
+                        <Avatar src={c.user1_avatar} name={name1} size={24} />
+                        <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.9rem' }}>{name1}</span>
+                      </Link>
                       <span style={{ color: '#667eea', fontWeight: '600', fontSize: '0.85rem' }}>↕ {c.user1_to_user2.toLocaleString()} pts</span>
                       <span style={{ color: '#999', fontSize: '0.85rem' }}>⇄</span>
                       <span style={{ color: '#667eea', fontWeight: '600', fontSize: '0.85rem' }}>{c.user2_to_user1.toLocaleString()} pts ↕</span>
-                      {c.user2_avatar && <img src={c.user2_avatar} alt={name2} style={{ width: '24px', height: '24px', borderRadius: '50%' }} />}
-                      <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.9rem' }}>{name2}</span>
+                      <Link className="overview-link person" to={profile(c.user2)}>
+                        <Avatar src={c.user2_avatar} name={name2} size={24} />
+                        <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.9rem' }}>{name2}</span>
+                      </Link>
                     </div>
                     <div style={{
                       background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
@@ -692,7 +713,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
             gap: '0.5rem'
           }}>
             <span>📊</span>
-            Karma Distribution
+            <Link className="overview-link" to={path('analytics')}>Karma Distribution →</Link>
           </h3>
           {karmaDistLoading ? (
             <div style={{ height: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999' }}>
@@ -724,7 +745,7 @@ function OverviewPage({ selectedYear, selectedMonth = 0 }) {
             gap: '0.5rem'
           }}>
             <span>📈</span>
-            Points Over Time
+            <Link className="overview-link" to={path('analytics')}>Points Over Time →</Link>
           </h3>
           {pointsTimeLoading ? (
             <div style={{ height: '300px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999' }}>

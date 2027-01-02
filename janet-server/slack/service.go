@@ -24,6 +24,9 @@ type slackClient interface {
 type Service struct {
 	bot                *janet.Bot
 	slackClient        slackClient
+	channelMu          sync.Mutex
+	channelNames       map[string]string
+	channelRetryAt     time.Time
 	channelCache       []goslack.Channel
 	cacheFetchedAt     time.Time
 	messageCache       map[string]messageCacheEntry

@@ -94,6 +94,8 @@ type YearlyPoints struct {
 }
 
 type RecentActivityFilter struct {
+	Channel  string
+	Kind     string
 	Limit    int
 	Offset   int
 	Year     int
@@ -158,6 +160,7 @@ type PopularMessageDetails struct {
 
 // ChannelStats represents karma activity for a Slack channel
 type ChannelStats struct {
+	ChannelKey       string `json:"channel_key"`
 	ChannelName      string `json:"channel_name"`
 	TransactionCount int    `json:"transaction_count"`
 	TotalPoints      int    `json:"total_points"`

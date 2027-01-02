@@ -113,9 +113,13 @@ func (s *Service) FindChannelByMessageAuthorAndTimestamp(authorUsername, message
 }
 
 func (s *Service) getAccessibleChannels(client slackClient) ([]goslack.Channel, error) {
-	cacheAge := time.Since(s.cacheFetchedAt)
-	if len(s.channelCache) > 0 && cacheAge < 5*time.Minute {
+	s.channelMu.Lock()
+	defer s.channelMu.Unlock()
+	if time.Since(s.cacheFetchedAt) < 5*time.Minute {
 		return s.channelCache, nil
+	}
+	if time.Now().Before(s.channelRetryAt) {
+		return nil, fmt.Errorf("Slack channel refresh deferred")
 	}
 
 	var allChannels []goslack.Channel
@@ -130,13 +134,9 @@ func (s *Service) getAccessibleChannels(client slackClient) ([]goslack.Channel, 
 
 		channels, nextCursor, err := client.GetConversations(params)
 		if err != nil {
+			s.channelRetryAt = time.Now().Add(time.Minute)
 			if rateLimitErr, ok := err.(*goslack.RateLimitedError); ok {
-				waitDuration := rateLimitErr.RetryAfter + (1 * time.Second)
-				if s.logger != nil {
-					s.logger.KV("operation", "list_channels").KV("retry_after", waitDuration.String()).Info("popular_queue waiting_slack")
-				}
-				time.Sleep(waitDuration)
-				continue
+				s.channelRetryAt = time.Now().Add(rateLimitErr.RetryAfter + time.Second)
 			}
 			return nil, fmt.Errorf("failed to list channels: %w", err)
 		}
@@ -149,7 +149,25 @@ func (s *Service) getAccessibleChannels(client slackClient) ([]goslack.Channel, 
 		time.Sleep(100 * time.Millisecond)
 	}
 
+	s.channelNames = make(map[string]string, len(allChannels))
+	for _, channel := range allChannels {
+		s.channelNames[channel.ID] = channel.Name
+	}
 	s.channelCache = allChannels
 	s.cacheFetchedAt = time.Now()
 	return allChannels, nil
+}
+
+// ChannelName shares the paginated directory with message backfills. A failed
+// refresh leaves the last successful snapshot available for dashboard reads.
+func (s *Service) ChannelName(key string) string {
+	if client := s.client(); client != nil {
+		_, _ = s.getAccessibleChannels(client)
+	}
+	s.channelMu.Lock()
+	defer s.channelMu.Unlock()
+	if name := s.channelNames[key]; name != "" {
+		return name
+	}
+	return key
 }

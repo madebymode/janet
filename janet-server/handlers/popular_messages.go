@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/troyxmccall/janet/database"
+	slacksvc "github.com/troyxmccall/janet/janet-server/slack"
 )
 
 type popularMessagesQuery struct {
@@ -194,8 +195,8 @@ func (h *Handler) buildPopularMessageEntry(msg *database.PopularMessage, query p
 			msgData["author_name"] = *cached.AuthorName
 			hasAuthor = true
 		}
-		if cached.AuthorAvatar != nil && *cached.AuthorAvatar != "" {
-			msgData["author_avatar"] = *cached.AuthorAvatar
+		if cached.AuthorID != nil && *cached.AuthorID != "" {
+			msgData["author_avatar"] = slacksvc.AvatarPath(*cached.AuthorID)
 			hasAuthor = true
 		}
 		if cached.ImageURL != nil {
@@ -263,6 +264,12 @@ func (h *Handler) buildPopularMessageEntry(msg *database.PopularMessage, query p
 		cachedChannelID := channelID
 		if err := h.db.UpsertPopularMessageDetails(msg.MessageID, &cachedChannelID, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil); err != nil {
 			h.logger.Err(err).KV("message_id", msg.MessageID).Error("failed to update popular message cache")
+		}
+	}
+
+	if _, ok := msgData["author_avatar"]; !ok {
+		if name, ok := msgData["author_name"].(string); ok && name != "" {
+			msgData["author_avatar"] = slacksvc.AvatarPath(name)
 		}
 	}
 

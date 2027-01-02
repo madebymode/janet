@@ -1,3 +1,4 @@
+import Avatar from '../components/Avatar'
 import React from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useApi } from '../hooks/useApi'
@@ -76,7 +77,7 @@ function LazyMedia({ as, src, mime, alt, className, style, priority = false, roo
   return null
 }
 
-function PopularMessagesPage({ selectedYear, selectedMonth = 0, selectedUser, onUserChange }) {
+function PopularMessagesPage({ selectedYear, selectedMonth = 0 }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const page = Math.max(0, parseInt(searchParams.get('page') || '0', 10) || 0)
   const minReactions = Math.max(0, parseInt(searchParams.get('min_reactions') || '0', 10) || 0)
@@ -105,21 +106,8 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0, selectedUser, on
   }, [])
 
   React.useEffect(() => {
-    if (userFilter !== selectedUser) {
-      onUserChange(userFilter)
-    }
-  }, [userFilter, selectedUser, onUserChange])
-
-  React.useEffect(() => {
     setMinReactionsInput(minReactions > 0 ? String(minReactions) : '')
   }, [minReactions])
-
-  // Reset page to 0 when global year/month filter changes
-  React.useEffect(() => {
-    if (page !== 0) {
-      updateSearchParams({ page: 0 })
-    }
-  }, [selectedYear, selectedMonth])
 
   const updateSearchParams = (updates) => {
     const allowZeroKeys = new Set(['hallmark', 'page'])
@@ -137,7 +125,6 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0, selectedUser, on
 
   const handleUserFilterChange = (value) => {
     updateSearchParams({ user: value || null, page: 0 })
-    onUserChange(value)
   }
 
   const handleMinReactionsChange = (value) => {
@@ -345,10 +332,10 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0, selectedUser, on
       {/* Quick Filter Pills */}
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
         {[
-          { label: '🎭 Funny Mode', active: funnyBias && !mediaOnly && minReactions === 0 && !userFilter, action: () => { updateSearchParams({ funny_bias: 1, media: null, min_reactions: null, user: null, hallmark: null, page: 0 }); onUserChange('') } },
+          { label: '🎭 Funny Mode', active: funnyBias && !mediaOnly && minReactions === 0 && !userFilter, action: () => { updateSearchParams({ funny_bias: 1, media: null, min_reactions: null, user: null, hallmark: null, page: 0 }) } },
           { label: '📸 Media Only', active: mediaOnly, action: () => handleMediaOnlyChange(!mediaOnly) },
           { label: '🔥 Top Reactions (5+)', active: minReactions >= 5, action: () => handleMinReactionsChange(minReactions >= 5 ? 0 : 5) },
-          { label: '🔗 All Messages', active: !funnyBias && !mediaOnly && minReactions === 0 && !userFilter, action: () => { updateSearchParams({ funny_bias: null, media: null, min_reactions: null, user: null, hallmark: 1, page: 0 }); onUserChange('') } },
+          { label: '🔗 All Messages', active: !funnyBias && !mediaOnly && minReactions === 0 && !userFilter, action: () => { updateSearchParams({ funny_bias: null, media: null, min_reactions: null, user: null, hallmark: 1, page: 0 }) } },
         ].map((pill) => (
           <button
             key={pill.label}
@@ -394,7 +381,7 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0, selectedUser, on
           </h3>
           {(userFilter || minReactions > 0 || mediaOnly || !funnyBias) && (
             <button
-              onClick={() => { updateSearchParams({ funny_bias: null, media: null, min_reactions: null, user: null, hallmark: null, page: 0 }); onUserChange('') }}
+              onClick={() => { updateSearchParams({ funny_bias: null, media: null, min_reactions: null, user: null, hallmark: null, page: 0 }) }}
               style={{
                 padding: '0.35rem 0.9rem',
                 borderRadius: '16px',
@@ -666,18 +653,7 @@ function PopularMessagesPage({ selectedYear, selectedMonth = 0, selectedUser, on
                     marginBottom: '0.75rem',
                     color: '#555'
                   }}>
-                    {message.author_avatar && (
-                      <img
-                        src={message.author_avatar}
-                        alt={message.author_name || 'Slack user'}
-                        style={{
-                          width: '28px',
-                          height: '28px',
-                          borderRadius: '50%',
-                          objectFit: 'cover'
-                        }}
-                      />
-                    )}
+                    <Avatar src={message.author_avatar} name={message.author_name} />
                     {message.author_name && (
                       <span style={{ fontWeight: '600' }}>
                         @{message.author_name}

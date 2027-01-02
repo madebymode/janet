@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"net/http"
 	"sync"
 	"time"
 
@@ -12,6 +13,8 @@ import (
 
 // SlackService interface for Slack operations
 type SlackService interface {
+	ChannelName(string) string
+	ServeAvatar(http.ResponseWriter, *http.Request, string)
 	EnrichUsersWithSlackInfo(users []*database.UserSummary) []*database.UserSummary
 	TranslateMentions(text string) string
 	CheckBotHealth() bool

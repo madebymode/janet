@@ -1,3 +1,4 @@
+import Avatar from '../components/Avatar'
 import React from 'react'
 import LeaderboardTable from '../components/LeaderboardTable'
 
@@ -169,23 +170,7 @@ function LeaderboardPage({ selectedYear, selectedMonth = 0, onUserChange, leader
                       alignItems: 'center',
                       gap: '0.75rem'
                     }}>
-                      <div style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '50%',
-                        background: avatarUrl ? `url(${avatarUrl})` : (index === 0 ? '#ffc107' : index === 1 ? '#9c27b0' : index === 2 ? '#4caf50' : '#667eea'),
-                        backgroundSize: 'cover',
-                        backgroundPosition: 'center',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'white',
-                        fontWeight: '600',
-                        fontSize: '0.875rem',
-                        flexShrink: 0
-                      }}>
-                        {avatarUrl ? '' : (index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : displayName.charAt(0).toUpperCase())}
-                      </div>
+                      <Avatar src={avatarUrl} name={displayName} size={32} />
                       
                       <div style={{ flex: 1 }}>
                         <div style={{

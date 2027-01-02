@@ -1,3 +1,4 @@
+import Avatar from '../components/Avatar'
 import React from 'react'
 import { useApi } from '../hooks/useApi'
 import PieChart from '../components/charts/PieChart'
@@ -263,12 +264,12 @@ function AnalyticsPage({ selectedYear, selectedMonth = 0 }) {
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: c.top_channels?.length > 0 ? '0.75rem' : 0 }}>
                     <span style={{ fontSize: '1.2rem', flexShrink: 0 }}>{medals[i] || `#${i + 1}`}</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flex: 1, flexWrap: 'wrap', minWidth: 0 }}>
-                      {c.user1_avatar && <img src={c.user1_avatar} alt={name1} style={{ width: '24px', height: '24px', borderRadius: '50%' }} />}
+                      <Avatar src={c.user1_avatar} name={name1} size={24} />
                       <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.9rem' }}>{name1}</span>
                       <span style={{ color: '#667eea', fontWeight: '600', fontSize: '0.82rem' }}>{c.user1_to_user2.toLocaleString()} pts</span>
                       <span style={{ color: '#999', fontSize: '0.85rem' }}>⇄</span>
                       <span style={{ color: '#667eea', fontWeight: '600', fontSize: '0.82rem' }}>{c.user2_to_user1.toLocaleString()} pts</span>
-                      {c.user2_avatar && <img src={c.user2_avatar} alt={name2} style={{ width: '24px', height: '24px', borderRadius: '50%' }} />}
+                      <Avatar src={c.user2_avatar} name={name2} size={24} />
                       <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.9rem' }}>{name2}</span>
                     </div>
                     <div style={{

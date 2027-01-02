@@ -1184,3 +1184,12 @@ button {
   background-color: #f0f0f0;
 }
 
+
+.overview-link { color: inherit; text-decoration: none; }
+.overview-link.person { display: inline-flex; align-items: center; gap: 0.4rem; }
+.overview-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.overview-link:focus-visible { outline: 3px solid #5144a0; outline-offset: 3px; }
+.highlight-post { position: relative; }
+.highlight-post .person { position: relative; z-index: 1; align-self: flex-start; }
+.slack-post { font-size: 0.8rem; color: #5144a0; }
+.slack-post::after { content: ''; position: absolute; inset: 0; }

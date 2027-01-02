@@ -6,7 +6,7 @@ export default defineConfig({
   build: {
     outDir: '../web/static',
     emptyOutDir: false,
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         main: './src/main.jsx'
       },
@@ -14,7 +14,7 @@ export default defineConfig({
         entryFileNames: 'js/main.js',
         chunkFileNames: 'js/[name].js',
         assetFileNames: (assetInfo) => {
-          if (assetInfo.name.endsWith('.css')) {
+          if (assetInfo.names.some(name => name.endsWith('.css'))) {
             return 'css/main.css'
           }
           return 'assets/[name][extname]'
@@ -24,7 +24,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:8080'
+      '/api': 'http://localhost:8080',
+      '/attachments': 'http://localhost:8080'
     }
   }
 })

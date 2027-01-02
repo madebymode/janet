@@ -428,6 +428,6 @@ func (h *Handler) HandleAPITopChannels(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"channels": channels,
+		"channels": h.enrichChannels(channels),
 	})
 }

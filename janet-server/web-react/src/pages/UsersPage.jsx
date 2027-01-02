@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom'
+import { channelPath } from '../links'
+import Avatar from '../components/Avatar'
 import React from 'react'
 import { useApi } from '../hooks/useApi'
 import StatCard from '../components/StatCard'
@@ -152,7 +155,7 @@ function UsersPage({ selectedYear, selectedMonth = 0, selectedUser, onUserChange
               alignItems: 'center',
               gap: '0.5rem'
             }}>
-              <span>✅</span>
+              <Avatar src={userData?.avatar_url} name={selectedUser} size={24} />
               Viewing: {selectedUser}
             </div>
           )}
@@ -299,14 +302,14 @@ function UsersPage({ selectedYear, selectedMonth = 0, selectedUser, onUserChange
                   const pct = Math.round((ch.transaction_count / maxCount) * 100)
                   const medals = ['🥇', '🥈', '🥉']
                   return (
-                    <div key={ch.channel_name} style={{
+                    <Link className="overview-link" to={channelPath(ch, selectedYear, selectedMonth)} key={ch.channel_key || ch.channel_name} style={{
                       background: 'white',
                       borderRadius: '10px',
                       padding: '0.6rem 1rem',
                       border: '1px solid #c8e6c9',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '0.75rem'
+                      gap: '0.75rem', flexWrap: 'wrap'
                     }}>
                       <span style={{ fontSize: '1rem', flexShrink: 0 }}>{medals[i] || `#${i + 1}`}</span>
                       <span style={{ fontWeight: '700', color: '#1b5e20', fontSize: '0.95rem', minWidth: '100px' }}>#{ch.channel_name}</span>
@@ -315,12 +318,12 @@ function UsersPage({ selectedYear, selectedMonth = 0, selectedUser, onUserChange
                       </div>
                       <span style={{ fontSize: '0.85rem', color: '#388e3c', fontWeight: '600', flexShrink: 0 }}>{ch.transaction_count.toLocaleString()} txns</span>
                       <span style={{ fontSize: '0.8rem', color: '#81c784', flexShrink: 0 }}>{ch.total_points.toLocaleString()} pts</span>
-                    </div>
+                    </Link>
                   )
                 })}
               </div>
             ) : (
-              <div style={{ color: '#388e3c', fontSize: '0.9rem' }}>No channel data for this period.</div>
+              <div style={{ color: '#388e3c', fontSize: '0.9rem' }}>No channel activity for this period. {selectedYear !== 0 && <Link to={`/users/all/${encodeURIComponent(selectedUser)}`}>View all time</Link>}</div>
             )}
           </div>
 
@@ -367,12 +370,12 @@ function UsersPage({ selectedYear, selectedMonth = 0, selectedUser, onUserChange
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: c.top_channels?.length > 0 ? '0.5rem' : 0 }}>
                           <span style={{ fontSize: '1.1rem', flexShrink: 0 }}>{medals[i] || `#${i + 1}`}</span>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flex: 1, flexWrap: 'wrap', minWidth: 0 }}>
-                            {c.user1_avatar && <img src={c.user1_avatar} alt={name1} style={{ width: '22px', height: '22px', borderRadius: '50%' }} />}
+                            <Avatar src={c.user1_avatar} name={name1} size={22} />
                             <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.9rem' }}>{name1}</span>
                             <span style={{ color: '#667eea', fontWeight: '600', fontSize: '0.82rem' }}>{c.user1_to_user2.toLocaleString()} pts</span>
                             <span style={{ color: '#999', fontSize: '0.85rem' }}>⇄</span>
                             <span style={{ color: '#667eea', fontWeight: '600', fontSize: '0.82rem' }}>{c.user2_to_user1.toLocaleString()} pts</span>
-                            {c.user2_avatar && <img src={c.user2_avatar} alt={name2} style={{ width: '22px', height: '22px', borderRadius: '50%' }} />}
+                            <Avatar src={c.user2_avatar} name={name2} size={22} />
                             <span style={{ fontWeight: '700', color: '#1a237e', fontSize: '0.9rem' }}>{name2}</span>
                           </div>
                           <div style={{

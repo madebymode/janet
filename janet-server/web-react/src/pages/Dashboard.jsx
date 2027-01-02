@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React from 'react'
 import { useParams, useLocation, useNavigate } from 'react-router-dom'
 import { useApi } from '../hooks/useApi'
 import OverviewPage from './OverviewPage'
@@ -13,78 +13,18 @@ function Dashboard() {
   const location = useLocation()
   const { year: urlYear, username: urlUsername } = useParams()
   
-  // Determine current tab from URL path
-  const getCurrentTab = () => {
-    const path = location.pathname
-    if (path.includes('/leaderboard')) return 'leaderboard'
-    if (path.includes('/analytics')) return 'analytics'
-    if (path.includes('/activity')) return 'activity'
-    if (path.includes('/users')) return 'users'
-    if (path.includes('/popular')) return 'popular'
-    return 'overview'
-  }
+  // Derive filters from the route so links and browser history agree.
+  const activeTab = location.pathname.split('/')[1] || 'overview'
+  React.useEffect(() => {
+    if (location.hash === '#channels') document.getElementById('channels')?.scrollIntoView()
+    else window.scrollTo(0, 0)
+  }, [location.pathname, location.hash])
 
-  const [activeTab, setActiveTab] = useState(getCurrentTab())
-  const [selectedYear, setSelectedYear] = useState(() => {
-    if (urlYear) {
-      if (urlYear === 'all') return 0
-      const yearNum = parseInt(urlYear)
-      return isNaN(yearNum) ? new Date().getFullYear() : yearNum
-    }
-    return new Date().getFullYear()
-  })
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    const params = new URLSearchParams(window.location.search)
-    const m = parseInt(params.get('month') || '0', 10)
-    return m > 0 && m <= 12 ? m : 0
-  })
-  const [selectedUser, setSelectedUser] = useState(urlUsername || '')
-
-  // Sync state → URL
-useEffect(() => {
-  const base = activeTab === 'overview' ? '/overview' : `/${activeTab}`;
-  const yrSeg = selectedYear === 0 ? 'all' : selectedYear;
-  const path = activeTab === 'users' && selectedUser
-                 ? `${base}/${yrSeg}/${selectedUser}`
-                 : `${base}/${yrSeg}`;
-  // Preserve popular page's own search params; for others encode month if set
-  let searchSuffix = '';
-  if (activeTab === 'popular') {
-    searchSuffix = location.search;
-  } else if (selectedMonth > 0) {
-    searchSuffix = `?month=${selectedMonth}`;
-  }
-  const fullPath = `${path}${searchSuffix}`;
-  if (location.pathname + location.search !== fullPath) {
-    navigate(fullPath, { replace: true });
-  }
-}, [activeTab, selectedYear, selectedMonth, selectedUser, navigate, location.pathname, location.search]);
-
-// Sync URL → state (handles browser navigation)
-useEffect(() => {
-  let yearVal;
-  if (urlYear === 'all') yearVal = 0;
-  else if (!urlYear) yearVal = new Date().getFullYear();
-  else {
-    const parsed = parseInt(urlYear, 10);
-    yearVal = isNaN(parsed) ? new Date().getFullYear() : parsed;
-  }
-  if (yearVal !== selectedYear) setSelectedYear(yearVal);
-
-  // Restore month from search params (only for non-popular tabs)
-  if (activeTab !== 'popular') {
-    const params = new URLSearchParams(location.search);
-    const monthParam = parseInt(params.get('month') || '0', 10);
-    if (monthParam !== selectedMonth) setSelectedMonth(monthParam > 0 && monthParam <= 12 ? monthParam : 0);
-  }
-
-  if (location.pathname.includes('/users')) {
-    if (urlUsername !== selectedUser) setSelectedUser(urlUsername || '');
-  }
-
-  const newTab = getCurrentTab();
-  if (newTab !== activeTab) setActiveTab(newTab);
-}, [urlYear, urlUsername, location.pathname, location.search]);
+  const search = new URLSearchParams(location.search)
+  const selectedYear = urlYear === 'all' ? 0 : Number(urlYear) || new Date().getFullYear()
+  const month = Number(search.get('month'))
+  const selectedMonth = selectedYear && Number.isInteger(month) && month > 0 && month <= 12 ? month : 0
+  const selectedUser = urlUsername || ''
 
   const { data: availableYears, loading: yearsLoading, error: yearsError } = useApi('/api/stats/years');
 
@@ -112,30 +52,19 @@ useEffect(() => {
     [activeTab, selectedYear, selectedMonth]
   );
 
-  const handleTabChange = (tab) => {
-    setActiveTab(tab)
-    setSelectedMonth(0)
-    if (tab !== 'users') {
-      setSelectedUser('')
-    }
+  const visit = (tab, year, month, user = '') => {
+    const params = tab === activeTab ? new URLSearchParams(location.search) : new URLSearchParams()
+    if (month) params.set('month', month)
+    else params.delete('month')
+    if (year !== selectedYear || month !== selectedMonth) params.delete('page')
+    const profile = user ? '/' + encodeURIComponent(user) : ''
+    navigate({ pathname: `/${tab}/${year || 'all'}${profile}`, search: params.toString() })
   }
 
-  const handleYearChange = (value) => {
-    const newYear = value === 'all' ? 0 : parseInt(value, 10)
-    setSelectedYear(newYear)
-    setSelectedMonth(0)
-  }
-
-  const handleMonthChange = (value) => {
-    setSelectedMonth(value === 'all' ? 0 : parseInt(value, 10))
-  }
-
-  const handleUserChange = (username) => {
-    setSelectedUser(username)
-    if (username && activeTab !== 'users' && activeTab !== 'popular') {
-      setActiveTab('users')
-    }
-  }
+  const handleTabChange = tab => visit(tab, selectedYear, selectedMonth)
+  const handleYearChange = value => visit(activeTab, Number(value) || 0, 0, selectedUser)
+  const handleMonthChange = value => visit(activeTab, selectedYear, Number(value) || 0, selectedUser)
+  const handleUserChange = username => visit('users', selectedYear, selectedMonth, username)
 
   const renderContent = () => {
     const commonProps = {
@@ -187,8 +116,15 @@ useEffect(() => {
               alignItems: 'center',
               gap: '1rem'
             }}>
-              <h1 style={{ margin: 0, fontSize: '1.8rem', fontWeight: '700' }}>
-                🏆 Karma Dashboard
+              <img
+                src={import.meta.env.DEV ? '/judge-192.jpg' : '/static/judge-192.jpg'}
+                alt="Good Place Judge"
+                width="48"
+                height="48"
+                style={{ borderRadius: '50%', boxShadow: '0 0 0 2px rgba(255,255,255,0.65)' }}
+              />
+              <h1 style={{ margin: 0, fontSize: 'clamp(1.3rem, 5vw, 1.8rem)', fontWeight: '700' }}>
+                Karma Dashboard
               </h1>
             </div>
             

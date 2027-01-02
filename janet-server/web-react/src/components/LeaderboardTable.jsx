@@ -1,3 +1,4 @@
+import Avatar from './Avatar'
 import React, { useState, useEffect } from 'react'
 
 function LeaderboardTable({ data = [], loading, error, onUserClick, showClickHint = false }) {
@@ -19,7 +20,6 @@ function LeaderboardTable({ data = [], loading, error, onUserClick, showClickHin
     },
     headerPadding: isMobile ? '0.75rem 0.5rem' : '1rem 0.75rem',
     cellPadding: isMobile ? '0.75rem 0.5rem' : '1rem 0.75rem',
-    avatarSize: isMobile ? '32px' : '40px',
     maxNameLength: isMobile ? 12 : 18
   }
   if (loading) {
@@ -179,23 +179,7 @@ function LeaderboardTable({ data = [], loading, error, onUserClick, showClickHin
                         alignItems: 'center',
                         gap: isMobile ? '0.5rem' : '0.75rem'
                       }}>
-                        <div style={{
-                          width: mobileStyles.avatarSize,
-                          height: mobileStyles.avatarSize,
-                          borderRadius: '50%',
-                          background: avatarUrl ? `url(${avatarUrl})` : '#667eea linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                          backgroundSize: 'cover',
-                          backgroundPosition: 'center',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          color: 'white',
-                          fontWeight: '600',
-                          fontSize: isMobile ? '0.75rem' : '0.9rem',
-                          flexShrink: 0
-                        }}>
-                          {!avatarUrl && (displayName.charAt(0).toUpperCase())}
-                        </div>
+                        <Avatar src={avatarUrl} name={displayName} size={isMobile ? 32 : 40} />
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{
                             fontWeight: '600',

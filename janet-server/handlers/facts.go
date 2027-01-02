@@ -75,6 +75,9 @@ func (h *Handler) HandleAPIFunFacts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.slack != nil && facts != nil && facts.MostActiveChannel != nil {
+		*facts.MostActiveChannel = h.slack.ChannelName(*facts.MostActiveChannel)
+	}
 	writeJSON(w, http.StatusOK, facts)
 }
 
@@ -142,7 +145,7 @@ func (h *Handler) HandleAPIUserTopChannels(w http.ResponseWriter, r *http.Reques
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"channels": channels,
+		"channels": h.enrichChannels(channels),
 	})
 }
 
@@ -173,6 +176,9 @@ func (h *Handler) enrichColluders(colluders []*database.KarmaColluder) []*databa
 	}
 
 	for _, c := range colluders {
+		for _, ch := range c.TopChannels {
+			ch.ChannelName = h.slack.ChannelName(ch.ChannelName)
+		}
 		if u, ok := enrichedMap[c.User1]; ok {
 			c.User1DisplayName = u.DisplayName
 			c.User1Avatar = u.AvatarURL
@@ -183,4 +189,14 @@ func (h *Handler) enrichColluders(colluders []*database.KarmaColluder) []*databa
 		}
 	}
 	return colluders
+}
+
+func (h *Handler) enrichChannels(channels []*database.ChannelStats) []*database.ChannelStats {
+	for _, ch := range channels {
+		ch.ChannelKey = ch.ChannelName
+		if h.slack != nil {
+			ch.ChannelName = h.slack.ChannelName(ch.ChannelKey)
+		}
+	}
+	return channels
 }

@@ -1,15 +1,17 @@
+import { Link } from 'react-router-dom'
 import React from 'react'
 
-function StatCard({ icon, title, value, loading, error, subtitle, color = '#667eea', isStatus = false }) {
+function StatCard({ to, icon, title, value, loading, error, subtitle, color = '#667eea', isStatus = false }) {
+  const Card = to ? Link : 'div'
   return (
-    <div style={{
+    <Card to={to} className={to ? 'overview-link' : undefined} style={{
       background: 'white',
       borderRadius: '12px',
       padding: '1.5rem',
       boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
       border: '1px solid #f0f0f0',
       transition: 'transform 0.2s ease, box-shadow 0.2s ease',
-      cursor: 'default'
+      cursor: to ? 'pointer' : 'default'
     }}
     onMouseEnter={(e) => {
       e.currentTarget.style.transform = 'translateY(-2px)'
@@ -118,7 +120,7 @@ function StatCard({ icon, title, value, loading, error, subtitle, color = '#667e
           }
         `}
       </style>
-    </div>
+    </Card>
   )
 }
 

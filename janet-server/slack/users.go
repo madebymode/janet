@@ -31,8 +31,9 @@ func (s *Service) EnrichUsersWithSlackInfo(users []*database.UserSummary) []*dat
 		if slackUser, err := s.getSlackUserByUsername(user.Username); err == nil {
 			user.DisplayName = &slackUser.Profile.DisplayName
 			user.RealName = &slackUser.RealName
-			if slackUser.Profile.Image192 != "" {
-				user.AvatarURL = &slackUser.Profile.Image192
+			if slackUser.Profile.Image192 != "" || slackUser.Profile.Image72 != "" {
+				path := AvatarPath(slackUser.ID)
+				user.AvatarURL = &path
 			}
 			user.IsBot = slackUser.IsBot
 			user.IsDeleted = slackUser.Deleted

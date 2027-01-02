@@ -1,3 +1,5 @@
+import { useSearchParams } from 'react-router-dom'
+import Avatar from '../components/Avatar'
 import React, { useState, useEffect } from 'react'
 import { useApi } from '../hooks/useApi'
 
@@ -20,13 +22,22 @@ function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
   const [toUser, setToUser] = useState('')
   const [searchFromUser, setSearchFromUser] = useState('')
   const [searchToUser, setSearchToUser] = useState('')
-  const [typeFilter, setTypeFilter] = useState('all')
+  const [filters, setFilters] = useSearchParams()
+  const typeFilter = filters.get('type') || 'all'
+  const channel = filters.get('channel')
+  const setFilter = (key, value) => {
+    const next = new URLSearchParams(filters)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    if (key === 'channel' && !value) next.delete('name')
+    setFilters(next)
+  }
   const itemsPerPage = 20
 
   // Reset to first page when filters change
   useEffect(() => {
     setCurrentPage(1)
-  }, [selectedYear, selectedMonth, searchFromUser, searchToUser])
+  }, [selectedYear, selectedMonth, searchFromUser, searchToUser, channel, typeFilter])
 
   // Build API URL with pagination and search parameters
   const buildApiUrl = () => {
@@ -41,6 +52,8 @@ function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
       params.set('month', selectedMonth.toString())
     }
 
+    if (channel) params.set('channel', channel)
+    if (typeFilter !== 'all') params.set('type', typeFilter)
     if (searchFromUser.trim()) {
       params.set('from', searchFromUser.trim())
     }
@@ -54,13 +67,7 @@ function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
 
   const { data: activityData, loading: activityLoading, refetch } = useApi(buildApiUrl())
   
-  const allActivity = activityData?.activities || []
-  const recentActivity = typeFilter === 'all' ? allActivity : allActivity.filter(a => {
-    if (typeFilter === 'positive') return a.points > 0 && a.transactionType !== 'reactji'
-    if (typeFilter === 'negative') return a.points < 0
-    if (typeFilter === 'emoji') return a.transactionType === 'reactji'
-    return true
-  })
+  const recentActivity = activityData?.activities || []
   const pagination = activityData?.pagination || {}
 
   const getYearLabel = () => {
@@ -181,54 +188,6 @@ function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
               animation: 'spin 1s linear infinite'
             }} />
             Loading recent activity...
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (!recentActivity || recentActivity.length === 0) {
-    return (
-      <div className="activity-page">
-        {/* Page Header */}
-        <div style={{
-          background: 'linear-gradient(135deg, #f8f9ff 0%, #e8f0ff 100%)',
-          borderRadius: '16px',
-          padding: '2rem',
-          marginBottom: '2rem',
-          border: '1px solid #e1e8f7'
-        }}>
-          <h1 style={{
-            fontSize: '2rem',
-            margin: '0 0 0.5rem 0',
-            color: '#2c3e50',
-            fontWeight: '700',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem'
-          }}>
-            <span style={{ fontSize: '2.5rem' }}>🔄</span>
-            Activity Feed - {getYearLabel()}
-          </h1>
-          <p style={{
-            fontSize: '1rem',
-            color: '#666',
-            margin: 0
-          }}>
-            Real-time karma transactions and community interactions.
-          </p>
-        </div>
-
-        <div style={{
-          textAlign: 'center',
-          padding: '4rem',
-          color: '#999',
-          fontSize: '1.1rem'
-        }}>
-          <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>😴</div>
-          <div style={{ fontSize: '1.3rem', marginBottom: '0.5rem' }}>No recent activity... yet!</div>
-          <div style={{ fontSize: '0.9rem' }}>
-            Be the first to spread some karma! ✨
           </div>
         </div>
       </div>
@@ -415,6 +374,11 @@ function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
           )}
         </div>
 
+        {channel && (
+          <button onClick={() => setFilter('channel', null)} style={{ marginTop: '1rem' }}>
+            Clear channel filter · #{filters.get('name') || channel} ×
+          </button>
+        )}
         {/* Type filter pills */}
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid #f0f0f0' }}>
           <span style={{ fontSize: '0.875rem', fontWeight: '600', color: '#666', alignSelf: 'center', marginRight: '0.25rem' }}>Type:</span>
@@ -426,7 +390,7 @@ function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
           ].map((t) => (
             <button
               key={t.key}
-              onClick={() => setTypeFilter(t.key)}
+              onClick={() => setFilter('type', t.key === 'all' ? null : t.key)}
               style={{
                 padding: '0.35rem 0.85rem',
                 borderRadius: '16px',
@@ -490,6 +454,7 @@ function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
           maxHeight: '600px',
           overflowY: 'auto'
         }}>
+          {!recentActivity.length && <p>No activity matches these filters.</p>}
           {recentActivity.map((activity, index) => (
             <div
               key={index}
@@ -559,7 +524,7 @@ function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
                       e.target.style.textDecorationColor = 'transparent'
                     }}
                   >
-                    {activity.fromDisplayName || `@${activity.from}`}
+                    <Avatar src={activity.fromAvatar} name={activity.from} size={22} />{' '}{activity.fromDisplayName || `@${activity.from}`}
                   </span>
                   <span style={{ color: '#666', margin: '0 0.5rem' }}>gave</span>
                   <span
@@ -579,7 +544,7 @@ function ActivityPage({ selectedYear, selectedMonth = 0, onUserChange }) {
                       e.target.style.textDecorationColor = 'transparent'
                     }}
                   >
-                    {activity.toDisplayName || `@${activity.to}`}
+                    <Avatar src={activity.toAvatar} name={activity.to} size={22} />{' '}{activity.toDisplayName || `@${activity.to}`}
                   </span>
                   <span
                     style={{

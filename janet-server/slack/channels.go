@@ -119,7 +119,7 @@ func (s *Service) getAccessibleChannels(client slackClient) ([]goslack.Channel, 
 		return s.channelCache, nil
 	}
 	if time.Now().Before(s.channelRetryAt) {
-		return nil, fmt.Errorf("Slack channel refresh deferred")
+		return nil, fmt.Errorf("channel refresh deferred for Slack")
 	}
 
 	var allChannels []goslack.Channel

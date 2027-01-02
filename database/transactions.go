@@ -619,63 +619,8 @@ func (ts *TransactionService) GetPopularMessagesByUserYearMonth(limit int, year,
 }
 
 func (ts *TransactionService) getPopularMessages(limit int, year int, month int, username string, funnyBias bool) ([]*PopularMessage, error) {
-	query := `
-		WITH message_reactions AS (
-			SELECT
-			message_id,
-			-- Get any non-null channel_id for this message (all reactions to same message should have same channel)
-			MAX(channel_id) FILTER (WHERE channel_id IS NOT NULL AND channel_id != '') as channel_id,
-			COUNT(*) as total_reactions,
-			SUM(CASE WHEN emoji_name = 'joy' THEN 1 ELSE 0 END) as joy_count,
-			SUM(CASE WHEN emoji_name = 'lol' THEN 1 ELSE 0 END) as lol_count,
-			SUM(points) as total_points
-		FROM karma_transactions
-			WHERE transaction_type = 'reactji'
-				AND message_id IS NOT NULL
-				AND emoji_name != 'bangbang'
-	`
-
-	args := []interface{}{}
-	if year > 0 {
-		query += " AND year = $" + strconv.Itoa(len(args)+1)
-		args = append(args, year)
-	}
-	if month > 0 {
-		query += " AND EXTRACT(MONTH FROM timestamp) = $" + strconv.Itoa(len(args)+1)
-		args = append(args, month)
-	}
-	if username != "" {
-		query += " AND to_user = $" + strconv.Itoa(len(args)+1)
-		args = append(args, username)
-	}
-
-	query += `
-			GROUP BY message_id
-		)
-		SELECT
-			channel_id,
-			message_id,
-			total_reactions as reaction_count,
-			total_points
-		FROM message_reactions
-	`
-
-	if funnyBias {
-		query += `
-		WHERE (joy_count + lol_count) > 0
-		ORDER BY
-			total_reactions DESC
-		`
-	} else {
-		query += `
-		ORDER BY
-			total_reactions DESC
-		`
-	}
-
-	query += `
-		LIMIT $` + strconv.Itoa(len(args)+1)
-
+	query, args := popularPostsQuery(year, month, username, funnyBias)
+	query += ` ORDER BY reaction_count DESC, mr.message_id DESC LIMIT $` + strconv.Itoa(len(args)+1)
 	args = append(args, limit)
 
 	rows, err := ts.db.SQL.Query(query, args...)
@@ -746,25 +691,28 @@ func (ts *TransactionService) GetPopularMessagesSince(since time.Time) ([]*Popul
 	return messages, nil
 }
 
-func (ts *TransactionService) GetPopularMessageCount(year int, username string, minReactions int, funnyBias bool) (int, error) {
+// Use the same visible posts and reaction counts for ranking and pagination.
+// A Slack user can add each emoji once per message. Historical imports can
+// contain multiple rows for that pair. Slack also counts non-karma emoji.
+func popularPostsQuery(year, month int, username string, funnyBias bool) (string, []interface{}) {
 	query := `
 		WITH message_reactions AS (
-			SELECT
-				message_id,
-				MAX(channel_id) FILTER (WHERE channel_id IS NOT NULL AND channel_id != '') as channel_id,
-				COUNT(*) as total_reactions,
-				SUM(CASE WHEN emoji_name = 'joy' THEN 1 ELSE 0 END) as joy_count,
-				SUM(CASE WHEN emoji_name = 'lol' THEN 1 ELSE 0 END) as lol_count
+			SELECT message_id, MAX(NULLIF(channel_id, '')) AS channel_id,
+				COUNT(DISTINCT (from_user, emoji_name)) AS reactions,
+				BOOL_OR(emoji_name IN ('joy', 'lol')) AS funny,
+				SUM(points) AS total_points
 			FROM karma_transactions
-			WHERE transaction_type = 'reactji'
-				AND message_id IS NOT NULL
+			WHERE transaction_type = 'reactji' AND message_id IS NOT NULL
 				AND emoji_name != 'bangbang'
 	`
-
 	args := []interface{}{}
 	if year > 0 {
-		query += " AND year = $1"
+		query += " AND year = $" + strconv.Itoa(len(args)+1)
 		args = append(args, year)
+	}
+	if month > 0 {
+		query += " AND EXTRACT(MONTH FROM timestamp) = $" + strconv.Itoa(len(args)+1)
+		args = append(args, month)
 	}
 	if username != "" {
 		query += " AND to_user = $" + strconv.Itoa(len(args)+1)
@@ -774,81 +722,43 @@ func (ts *TransactionService) GetPopularMessageCount(year int, username string, 
 	query += `
 			GROUP BY message_id
 		)
-		SELECT COUNT(*)
+		SELECT COALESCE(NULLIF(pmc.channel_id, ''), mr.channel_id) AS channel_id,
+			mr.message_id,
+			COALESCE(CASE WHEN pmc.details_fetched IS NOT FALSE THEN pmc.slack_reaction_count END, mr.reactions) AS reaction_count,
+			mr.total_points
 		FROM message_reactions mr
 		LEFT JOIN popular_message_cache pmc ON pmc.message_id = mr.message_id
-		WHERE
-			(pmc.is_reply IS NULL OR pmc.is_reply = false)
-			AND (pmc.is_ignored IS NULL OR pmc.is_ignored = false)
-			AND (COALESCE(pmc.channel_id, mr.channel_id) IS NULL OR COALESCE(pmc.channel_id, mr.channel_id) NOT LIKE 'TEST%')
+		WHERE pmc.is_reply IS NOT TRUE AND pmc.is_ignored IS NOT TRUE
+			AND COALESCE(NULLIF(pmc.channel_id, ''), mr.channel_id, '') NOT LIKE 'TEST%'
+			AND COALESCE(substring(pmc.permalink FROM '[?&]thread_ts=([0-9.]+)'), mr.message_id) = mr.message_id
 	`
-
-	if minReactions > 0 {
-		query += " AND mr.total_reactions >= $" + strconv.Itoa(len(args)+1)
-		args = append(args, minReactions)
-	}
 	if funnyBias {
-		query += " AND (mr.joy_count + mr.lol_count) > 0"
+		query += " AND mr.funny"
 	}
+	return query, args
+}
 
-	var count int
-	if err := ts.db.SQL.QueryRow(query, args...).Scan(&count); err != nil {
-		return 0, err
-	}
-	return count, nil
+func (ts *TransactionService) GetPopularMessageCount(year int, username string, minReactions int, funnyBias bool) (int, error) {
+	return ts.countPopularPosts(year, username, minReactions, funnyBias, false)
 }
 
 func (ts *TransactionService) GetPopularMessageCountWithMedia(year int, username string, minReactions int, funnyBias bool) (int, error) {
-	query := `
-		WITH message_reactions AS (
-			SELECT
-				message_id,
-				MAX(channel_id) FILTER (WHERE channel_id IS NOT NULL AND channel_id != '') as channel_id,
-				COUNT(*) as total_reactions,
-				SUM(CASE WHEN emoji_name = 'joy' THEN 1 ELSE 0 END) as joy_count,
-				SUM(CASE WHEN emoji_name = 'lol' THEN 1 ELSE 0 END) as lol_count
-			FROM karma_transactions
-			WHERE transaction_type = 'reactji'
-				AND message_id IS NOT NULL
-				AND emoji_name != 'bangbang'
-	`
+	return ts.countPopularPosts(year, username, minReactions, funnyBias, true)
+}
 
-	args := []interface{}{}
-	if year > 0 {
-		query += " AND year = $1"
-		args = append(args, year)
+func (ts *TransactionService) countPopularPosts(year int, username string, minReactions int, funnyBias, mediaOnly bool) (int, error) {
+	query, args := popularPostsQuery(year, 0, username, funnyBias)
+	if mediaOnly {
+		query += " AND (pmc.image_url != '' OR pmc.attachment_url != '')"
 	}
-	if username != "" {
-		query += " AND to_user = $" + strconv.Itoa(len(args)+1)
-		args = append(args, username)
-	}
-
-	query += `
-			GROUP BY message_id
-		)
-		SELECT COUNT(*)
-		FROM message_reactions mr
-		JOIN popular_message_cache pmc ON pmc.message_id = mr.message_id
-		WHERE
-			((pmc.image_url IS NOT NULL AND pmc.image_url != '') OR (pmc.attachment_url IS NOT NULL AND pmc.attachment_url != ''))
-			AND (pmc.is_reply IS NULL OR pmc.is_reply = false)
-			AND (pmc.is_ignored IS NULL OR pmc.is_ignored = false)
-			AND (COALESCE(pmc.channel_id, mr.channel_id) IS NULL OR COALESCE(pmc.channel_id, mr.channel_id) NOT LIKE 'TEST%')
-	`
-
+	query = "SELECT COUNT(*) FROM (" + query + ") posts"
 	if minReactions > 0 {
-		query += " AND mr.total_reactions >= $" + strconv.Itoa(len(args)+1)
+		query += " WHERE reaction_count >= $" + strconv.Itoa(len(args)+1)
 		args = append(args, minReactions)
 	}
-	if funnyBias {
-		query += " AND (mr.joy_count + mr.lol_count) > 0"
-	}
-
 	var count int
-	if err := ts.db.SQL.QueryRow(query, args...).Scan(&count); err != nil {
-		return 0, err
-	}
-	return count, nil
+	err := ts.db.SQL.QueryRow(query, args...).Scan(&count)
+	return count, err
 }
 
 // UpdateChannelIDForMessage updates the channel_id for all transactions with a given message_id

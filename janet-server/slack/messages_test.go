@@ -34,3 +34,34 @@ func TestMessageCacheRoundTrip(t *testing.T) {
 		t.Fatalf("expected cached text hello, got %q", got.Text)
 	}
 }
+
+type postLookupClient struct {
+	slackClient
+	link string
+}
+
+func (c postLookupClient) GetPermalink(*goslack.PermalinkParameters) (string, error) {
+	return c.link, nil
+}
+
+func (c postLookupClient) GetConversationHistory(*goslack.GetConversationHistoryParameters) (*goslack.GetConversationHistoryResponse, error) {
+	history := &goslack.GetConversationHistoryResponse{}
+	history.Messages = []goslack.Message{{Msg: goslack.Msg{Timestamp: "123.456", Text: "earlier post"}}}
+	return history, nil
+}
+
+func TestPopularPostLookup(t *testing.T) {
+	client := postLookupClient{link: "https://example.slack.com/archives/C1/p123456?thread_ts=123.456"}
+	svc := newService(nil, client, ServiceOptions{}, nil)
+	root, err := svc.GetMessageDetails("C1", "123.456")
+	if err != nil || root.IsReply || root.Text != "earlier post" {
+		t.Fatalf("expected thread root, got %+v, %v", root, err)
+	}
+	reply, err := svc.GetMessageDetails("C1", "124.456")
+	if err != nil || !reply.IsReply || reply.Text != "" {
+		t.Fatalf("expected reply without root content, got %+v, %v", reply, err)
+	}
+	if _, err := svc.GetMessageText("C1", "125.456"); err == nil {
+		t.Fatal("accepted an earlier message for a missing timestamp")
+	}
+}

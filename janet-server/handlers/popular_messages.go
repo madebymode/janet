@@ -112,7 +112,7 @@ func (h *Handler) buildPopularMessagesResult(query popularMessagesQuery) (*popul
 		entries = append(entries, *entry)
 	}
 
-	sort.Slice(entries, func(i, j int) bool {
+	sort.SliceStable(entries, func(i, j int) bool {
 		return entries[i].reactionCount > entries[j].reactionCount
 	})
 
@@ -219,11 +219,6 @@ func (h *Handler) buildPopularMessageEntry(msg *database.PopularMessage, query p
 		}
 		if cached.ReactionCount != nil {
 			reactionKnown = true
-			cachedCount := *cached.ReactionCount
-			if cachedCount < msg.ReactionCount {
-				cachedCount = msg.ReactionCount
-			}
-			msgData["reaction_count"] = cachedCount
 		}
 		if cached.IsReply != nil && *cached.IsReply {
 			return nil, "reply", nil
@@ -290,10 +285,6 @@ func (h *Handler) buildPopularMessageEntry(msg *database.PopularMessage, query p
 	msgData["pending_details"] = missingDetails
 
 	reactionCount := msg.ReactionCount
-	if cachedCount, ok := msgData["reaction_count"].(int); ok {
-		reactionCount = cachedCount
-	}
-
 	if query.FilterUser != "" {
 		author, _ := msgData["author_name"].(string)
 		if author != query.FilterUser {

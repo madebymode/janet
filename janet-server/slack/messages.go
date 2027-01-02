@@ -2,6 +2,7 @@ package slack
 
 import (
 	"fmt"
+	"net/url"
 	"time"
 
 	goslack "github.com/slack-go/slack"
@@ -75,6 +76,11 @@ func (s *Service) GetMessageDetails(channelID, messageID string) (*MessageDetail
 	permalink, err := s.GetMessagePermalink(channelID, messageID)
 	if err != nil {
 		return nil, err
+	}
+
+	// Channel history omits thread replies and may return an earlier post.
+	if isThreadReply(permalink, messageID) {
+		return &MessageDetails{Permalink: permalink, IsReply: true}, nil
 	}
 
 	message, err := s.getMessage(channelID, messageID)
@@ -155,7 +161,7 @@ func (s *Service) getMessage(channelID, messageID string) (goslack.Message, erro
 	if err != nil {
 		return goslack.Message{}, fmt.Errorf("failed to get conversation history: %w", err)
 	}
-	if len(history.Messages) == 0 {
+	if len(history.Messages) == 0 || history.Messages[0].Timestamp != messageID {
 		return goslack.Message{}, fmt.Errorf("message not found")
 	}
 
@@ -168,4 +174,13 @@ func countMessageReactions(message goslack.Message) int {
 		total += reaction.Count
 	}
 	return total
+}
+
+func isThreadReply(permalink, messageID string) bool {
+	link, err := url.Parse(permalink)
+	if err != nil {
+		return false
+	}
+	parent := link.Query().Get("thread_ts")
+	return parent != "" && parent != messageID
 }

@@ -9,7 +9,7 @@ dist/
 janet-server/web-react/node_modules/
 node_modules/
 cmd/janet-bot/janet-bot
-janet-backfill
+/janet-backfill
 janet-server/janet-server
 janet-server/janet-server-test
 janet_attachments_backup/*

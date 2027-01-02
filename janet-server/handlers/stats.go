@@ -178,9 +178,9 @@ func (h *Handler) HandleAPITopGivers(w http.ResponseWriter, r *http.Request) {
 	// Enrich user data with Slack information
 	enrichedTopGivers := h.slack.EnrichUsersWithSlackInfo(topGivers)
 
-	// Filter out bots and deleted users by default (unless show_all=true)
+	// Filter out bots by default (unless show_all=true)
 	if !parseBoolQuery(r, "show_all") {
-		enrichedTopGivers = filterActiveUsers(enrichedTopGivers)
+		enrichedTopGivers = filterBots(enrichedTopGivers)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{"users": enrichedTopGivers})
@@ -218,9 +218,9 @@ func (h *Handler) HandleAPITopGiversByYear(w http.ResponseWriter, r *http.Reques
 	// Enrich user data with Slack information
 	enrichedTopGivers := h.slack.EnrichUsersWithSlackInfo(topGivers)
 
-	// Filter out bots and deleted users by default (unless show_all=true)
+	// Filter out bots by default (unless show_all=true)
 	if !parseBoolQuery(r, "show_all") {
-		enrichedTopGivers = filterActiveUsers(enrichedTopGivers)
+		enrichedTopGivers = filterBots(enrichedTopGivers)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{"users": enrichedTopGivers})

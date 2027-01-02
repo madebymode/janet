@@ -1,9 +1,9 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
-	"math"
 	"os"
 	"regexp"
 	"strconv"
@@ -255,8 +255,8 @@ func (bs *BackfillService) RunBackfill(params BackfillParams) error {
 }
 
 func (bs *BackfillService) fetchMessagesChunked(channelID string, totalLimit int, since, until string) ([]slack.Message, error) {
-	const maxPerRequest = 1000  // Slack's maximum limit per request
-	const rateLimitDelay = 2000 // milliseconds between requests (30 requests per minute = ~2s for bulk operations)
+	const maxPerRequest = 1000             // Slack's maximum limit per request
+	const rateLimitDelay = 4 * time.Second // At most 15 history requests per minute.
 
 	var allMessages []slack.Message
 	var cursor string
@@ -333,7 +333,7 @@ func (bs *BackfillService) fetchMessagesChunked(channelID string, totalLimit int
 		cursor = history.ResponseMetaData.NextCursor
 
 		// Rate limiting for bulk operations
-		time.Sleep(rateLimitDelay * time.Millisecond)
+		time.Sleep(rateLimitDelay)
 	}
 
 	return allMessages, nil
@@ -343,8 +343,10 @@ type BackfillStats struct {
 	MessagesProcessed int
 	KarmaFound        int
 	RecordsAdded      int
+	DuplicatesSkipped int
 	ErrorsEncountered int
 	DurationMs        int
+	pending           []*database.BackfillRecord
 }
 
 func (bs *BackfillService) processMessagesForBackfill(messages []slack.Message, params BackfillParams) (*BackfillStats, error) {
@@ -379,6 +381,8 @@ func (bs *BackfillService) processMessagesForBackfill(messages []slack.Message, 
 
 	for _, msg := range messages {
 		stats.MessagesProcessed++
+		// Slack history responses can omit the channel on individual messages.
+		msg.Channel = params.ChannelID
 
 		if msg.BotID != "" || msg.SubType == "bot_message" {
 			continue
@@ -394,7 +398,7 @@ func (bs *BackfillService) processMessagesForBackfill(messages []slack.Message, 
 			transaction.MessageID = msg.Timestamp
 			transaction.Timestamp = time.Unix(int64(parseFloat(msg.Timestamp)), 0)
 
-			if err := bs.processKarmaTransaction(transaction, msg, params, stats); err != nil {
+			if err := bs.queueTransaction(transaction, params, stats); err != nil {
 				bs.logger.Err(err).Error("failed to process karma transaction")
 				stats.ErrorsEncountered++
 			}
@@ -428,7 +432,7 @@ func (bs *BackfillService) processMessagesForBackfill(messages []slack.Message, 
 								Timestamp:       time.Unix(int64(parseFloat(msg.Timestamp)), 0),
 							}
 
-							if err := bs.processKarmaTransaction(transaction, msg, params, stats); err != nil {
+							if err := bs.queueTransaction(transaction, params, stats); err != nil {
 								bs.logger.Err(err).Error("failed to process emoji karma")
 								stats.ErrorsEncountered++
 							}
@@ -439,10 +443,23 @@ func (bs *BackfillService) processMessagesForBackfill(messages []slack.Message, 
 		}
 	}
 
+	// Refresh summaries once per affected user and year for this channel.
+	if len(stats.pending) > 0 {
+		inserted, err := bs.backfillSvc.InsertBackfillRecordsWithCount(stats.pending)
+		if err != nil {
+			return nil, err
+		}
+		stats.RecordsAdded = inserted
+		stats.DuplicatesSkipped = len(stats.pending) - inserted
+		stats.pending = nil
+	}
 	return stats, nil
 }
 
-func (bs *BackfillService) processKarmaTransaction(transaction *database.BackfillRecord, msg slack.Message, params BackfillParams, stats *BackfillStats) error {
+func (bs *BackfillService) queueTransaction(transaction *database.BackfillRecord, params BackfillParams, stats *BackfillStats) error {
+	if !transaction.ValidUsernames() {
+		return database.ErrInvalidUsername
+	}
 	if params.DryRun {
 		bs.logger.KV("from", transaction.FromUser).
 			KV("to", transaction.ToUser).
@@ -453,12 +470,7 @@ func (bs *BackfillService) processKarmaTransaction(transaction *database.Backfil
 		return nil
 	}
 
-	// Insert the record
-	if err := bs.backfillSvc.InsertBackfillRecord(transaction); err != nil {
-		return err
-	}
-
-	stats.RecordsAdded++
+	stats.pending = append(stats.pending, transaction)
 	return nil
 }
 
@@ -561,14 +573,13 @@ func (bs *BackfillService) processBangBangReaction(reaction slack.ItemReaction, 
 				Timestamp:       time.Unix(int64(parseFloat(msg.Timestamp)), 0),
 			}
 
-			if err := bs.processKarmaTransaction(transaction, msg, params, stats); err != nil {
+			if err := bs.queueTransaction(transaction, params, stats); err != nil {
 				bs.logger.Err(err).Error("failed to process standalone bangbang karma")
 				stats.ErrorsEncountered++
 			}
 		}
 	}
 }
-
 
 func (bs *BackfillService) parseKarmaFromTextWithFallback(text, fromUser string, maxPoints int, getUsernameFunc func(string) string) []*database.BackfillRecord {
 	var transactions []*database.BackfillRecord
@@ -625,7 +636,6 @@ func (bs *BackfillService) parseKarmaFromTextWithFallback(text, fromUser string,
 	return transactions
 }
 
-
 func (bs *BackfillService) parseKarmaMatchWithFallback(match []string, isPositive bool, maxPoints int, getUsernameFunc func(string) string) (points int, toUser, reason string) {
 	// Parse the match based on the regex groups
 	// Give/Take regex: (<@[A-Za-z0-9]+>)\s*(\+{2,})(\s+for\s+(.+))?|(\S+)\s*(\+{2,})(\s+for\s+(.+))?
@@ -662,6 +672,13 @@ func (bs *BackfillService) parseKarmaMatchWithFallback(match []string, isPositiv
 		// username format
 		targetUser = match[5]
 		karmaChars = match[6]
+		// The plain-text regex greedily captures extra plus signs in the name.
+		// Slack usernames cannot contain '+'. Leave hyphenated names intact.
+		if isPositive {
+			name := strings.TrimRight(targetUser, "+")
+			karmaChars = targetUser[len(name):] + karmaChars
+			targetUser = name
+		}
 		if match[8] != "" {
 			reason = match[8]
 		}
@@ -742,8 +759,8 @@ func (bs *BackfillService) preloadAllWorkspaceUsers() (map[string]string, error)
 
 	totalUsers := 0
 	for _, user := range users {
-		// Skip deleted users and bots
-		if !user.Deleted && !user.IsBot {
+		// Former members still have historical karma.
+		if !user.IsBot {
 			userCache[user.ID] = user.Name
 			totalUsers++
 		}
@@ -758,11 +775,12 @@ func (bs *BackfillService) printStats(stats *BackfillStats) {
 	bs.logger.KV("count", stats.MessagesProcessed).Info("messages processed")
 	bs.logger.KV("count", stats.KarmaFound).Info("karma found")
 	bs.logger.KV("count", stats.RecordsAdded).Info("records added")
+	bs.logger.KV("count", stats.DuplicatesSkipped).Info("duplicates skipped")
 	bs.logger.KV("count", stats.ErrorsEncountered).Info("errors encountered")
 	bs.logger.KV("ms", stats.DurationMs).Info("duration")
 
-	if stats.KarmaFound > 0 {
-		successRate := float64(stats.RecordsAdded) / float64(stats.KarmaFound) * 100
+	if stats.KarmaFound > 0 && stats.RecordsAdded+stats.DuplicatesSkipped > 0 {
+		successRate := float64(stats.RecordsAdded+stats.DuplicatesSkipped) / float64(stats.KarmaFound) * 100
 		bs.logger.KV("percent", fmt.Sprintf("%.1f", successRate)).Info("success rate")
 	}
 }
@@ -792,57 +810,38 @@ func parseFloat(s string) float64 {
 
 // retryOnRateLimit executes a function with exponential backoff on rate limits
 func (bs *BackfillService) retryOnRateLimit(operation string, fn func() error) error {
-	const maxRetries = 5
-	const baseDelay = 1 * time.Second
-
-	for attempt := 0; attempt < maxRetries; attempt++ {
+	const maxAttempts = 5
+	for attempt := 1; ; attempt++ {
 		err := fn()
-		if err != nil {
-			// Check if it's a rate limit error (429)
-			if slackErr, ok := err.(*slack.SlackErrorResponse); ok {
-				if slackErr.Err == "rate_limited" || strings.Contains(slackErr.Err, "429") {
-					// Calculate exponential backoff delay
-					delay := time.Duration(float64(baseDelay) * math.Pow(2, float64(attempt)))
-
-					bs.logger.KV("operation", operation).
-						KV("attempt", attempt+1).
-						KV("maxRetries", maxRetries).
-						KV("delaySeconds", delay.Seconds()).
-						KV("error", slackErr.Err).
-						Info("rate limited by Slack API, retrying with exponential backoff")
-
-					time.Sleep(delay)
-					continue
-				}
-			}
-
-			// Check for HTTP 429 in error message
-			if strings.Contains(err.Error(), "429") || strings.Contains(err.Error(), "Too Many Requests") {
-				delay := time.Duration(float64(baseDelay) * math.Pow(2, float64(attempt)))
-
-				bs.logger.KV("operation", operation).
-					KV("attempt", attempt+1).
-					KV("maxRetries", maxRetries).
-					KV("delaySeconds", delay.Seconds()).
-					KV("error", err.Error()).
-					Info("HTTP 429 Too Many Requests, retrying with exponential backoff")
-
-				time.Sleep(delay)
-				continue
-			}
-
-			// For other errors, return immediately
+		if err == nil {
+			return nil
+		}
+		delay := rateLimitWait(err, attempt)
+		if delay == 0 {
 			return err
 		}
-
-		// Success
-		if attempt > 0 {
-			bs.logger.KV("operation", operation).KV("attempt", attempt+1).Info("successfully recovered from rate limit")
+		bs.logger.KV("operation", operation).KV("attempt", attempt).
+			KV("delaySeconds", delay.Seconds()).Info("waiting for Slack rate limit")
+		// Respect the cooldown even before handing off to another channel.
+		time.Sleep(delay)
+		if attempt >= maxAttempts {
+			return fmt.Errorf("%s after %d attempts: %w", operation, attempt, err)
 		}
-		return nil
 	}
+}
 
-	return fmt.Errorf("max retries (%d) exceeded for Slack API operation: %s", maxRetries, operation)
+func rateLimitWait(err error, attempt int) time.Duration {
+	backoff := (4 * time.Second) << (attempt - 1)
+	var limited *slack.RateLimitedError
+	if errors.As(err, &limited) {
+		return max(backoff, limited.RetryAfter+time.Second)
+	}
+	message := strings.ToLower(err.Error())
+	if strings.Contains(message, "429") || strings.Contains(message, "too many requests") ||
+		strings.Contains(message, "rate_limited") || strings.Contains(message, "ratelimited") {
+		return max(time.Minute, backoff)
+	}
+	return 0
 }
 
 // getConversationHistoryWithRetry calls Slack API with exponential backoff on rate limits

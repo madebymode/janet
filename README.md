@@ -80,6 +80,8 @@ The backfill command can:
 - Run as a dry run before writing data.
 - Limit the number of fetched messages for smaller test imports.
 
+Run channels sequentially. The CLI waits four seconds between history pages and honors Slack’s `Retry-After` interval. It reports duplicate records separately from new inserts.
+
 ## Repository Layout
 
 ```text
@@ -407,7 +409,7 @@ curl 'http://localhost:8080/api/stats/popular-messages?year=2025&min_reactions=1
 - `janet-server` also attempts to reset database sequences on startup after imports.
 - Popular-message enrichment is cached in `popular_message_cache` to reduce Slack API calls.
 - Attachments can be cached to `JANET_ATTACHMENTS_DIR` and served from `/attachments/...`.
-- API responses filter out bots and deleted Slack users by default unless `show_all=true` is used where supported.
+- Leaderboards and top givers include former Slack members and low scores. Use `show_all=true` to include bots.
 
 ## Known Branch Differences from `master`
 

@@ -16,13 +16,21 @@ func isValidUsername(username string) bool {
 	return validUsernameRegex.MatchString(username)
 }
 
-// filterActiveUsers filters out bots, deleted users, and users with less than 20 points
-func filterActiveUsers(users []*database.UserSummary) []*database.UserSummary {
+// Keep former members in historical standings. Preserve SQL ties while
+// closing rank gaps left by hidden bots.
+func filterBots(users []*database.UserSummary) []*database.UserSummary {
 	filtered := make([]*database.UserSummary, 0, len(users))
+	var previousRank, rank int
 	for _, user := range users {
-		if !user.IsBot && !user.IsDeleted && user.TotalPoints >= 20 {
-			filtered = append(filtered, user)
+		if user.IsBot {
+			continue
 		}
+		if len(filtered) == 0 || user.Rank != previousRank {
+			rank = len(filtered) + 1
+		}
+		previousRank = user.Rank
+		user.Rank = rank
+		filtered = append(filtered, user)
 	}
 	return filtered
 }

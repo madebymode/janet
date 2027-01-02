@@ -39,20 +39,12 @@ func (h *Handler) HandleAPILeaderboard(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Only keep users who have given points (sanity check for legit usernames).
-	filteredLeaderboard := make([]*database.UserSummary, 0, len(leaderboard))
-	for _, user := range leaderboard {
-		if user.TransactionsGiven > 0 {
-			filteredLeaderboard = append(filteredLeaderboard, user)
-		}
-	}
-
 	// Enrich user data with Slack information
-	enrichedLeaderboard := h.slack.EnrichUsersWithSlackInfo(filteredLeaderboard)
+	enrichedLeaderboard := h.slack.EnrichUsersWithSlackInfo(leaderboard)
 
-	// Filter out bots and deleted users by default (unless show_all=true)
+	// Filter out bots by default (unless show_all=true)
 	if !parseBoolQuery(r, "show_all") {
-		enrichedLeaderboard = filterActiveUsers(enrichedLeaderboard)
+		enrichedLeaderboard = filterBots(enrichedLeaderboard)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{"users": enrichedLeaderboard})
@@ -92,9 +84,9 @@ func (h *Handler) HandleAPIYearlyLeaderboard(w http.ResponseWriter, r *http.Requ
 	// Enrich user data with Slack information
 	enrichedLeaderboard := h.slack.EnrichUsersWithSlackInfo(leaderboard)
 
-	// Filter out bots and deleted users by default (unless show_all=true)
+	// Filter out bots by default (unless show_all=true)
 	if !parseBoolQuery(r, "show_all") {
-		enrichedLeaderboard = filterActiveUsers(enrichedLeaderboard)
+		enrichedLeaderboard = filterBots(enrichedLeaderboard)
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{"users": enrichedLeaderboard})
@@ -126,10 +118,10 @@ func (h *Handler) HandleAPICurrentLeaderboard(w http.ResponseWriter, r *http.Req
 	enrichedCurrentLeaderboard := h.slack.EnrichUsersWithSlackInfo(currentLeaderboard)
 	enrichedAllTimeLeaderboard := h.slack.EnrichUsersWithSlackInfo(allTimeLeaderboard)
 
-	// Filter out bots and deleted users by default (unless show_all=true)
+	// Filter out bots by default (unless show_all=true)
 	if !parseBoolQuery(r, "show_all") {
-		enrichedCurrentLeaderboard = filterActiveUsers(enrichedCurrentLeaderboard)
-		enrichedAllTimeLeaderboard = filterActiveUsers(enrichedAllTimeLeaderboard)
+		enrichedCurrentLeaderboard = filterBots(enrichedCurrentLeaderboard)
+		enrichedAllTimeLeaderboard = filterBots(enrichedAllTimeLeaderboard)
 	}
 
 	response := map[string]interface{}{

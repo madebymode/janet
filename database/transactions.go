@@ -141,14 +141,19 @@ func (ts *TransactionService) InsertTransaction(tx *Transaction) error {
 // InsertTransactionsBulk inserts multiple karma transactions in a single transaction
 // This is more efficient and safer for mass imports
 func (ts *TransactionService) InsertTransactionsBulk(transactions []*Transaction) error {
+	_, err := ts.insertTransactionsBulk(transactions)
+	return err
+}
+
+func (ts *TransactionService) insertTransactionsBulk(transactions []*Transaction) (int, error) {
 	if len(transactions) == 0 {
-		return nil
+		return 0, nil
 	}
 
 	// Use a single transaction for all inserts
 	dbTx, err := ts.db.SQL.Begin()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer dbTx.Rollback()
 
@@ -161,16 +166,16 @@ func (ts *TransactionService) InsertTransactionsBulk(transactions []*Transaction
 	`
 	stmt, err := dbTx.Prepare(query)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer stmt.Close()
 
-	// Process each transaction
+	var inserted int
 	insertedUsersByYear := make(map[string]map[int]struct{})
 	for _, tx := range transactions {
 		// Validate usernames to prevent special characters from being stored
 		if !isValidUsername(tx.FromUser) || !isValidUsername(tx.ToUser) {
-			return ErrInvalidUsername
+			return 0, ErrInvalidUsername
 		}
 
 		// Extract emoji name from reason if not provided
@@ -193,17 +198,18 @@ func (ts *TransactionService) InsertTransactionsBulk(transactions []*Transaction
 			dedupeKey, tx.Timestamp, tx.Year,
 		)
 		if err != nil {
-			return err
+			return 0, err
 		}
 
 		rowsAffected, err := result.RowsAffected()
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if rowsAffected == 0 {
 			continue
 		}
 
+		inserted += int(rowsAffected)
 		if insertedUsersByYear[tx.ToUser] == nil {
 			insertedUsersByYear[tx.ToUser] = make(map[int]struct{})
 		}
@@ -216,7 +222,7 @@ func (ts *TransactionService) InsertTransactionsBulk(transactions []*Transaction
 
 	// Commit all inserts at once
 	if err := dbTx.Commit(); err != nil {
-		return err
+		return 0, err
 	}
 
 	// Update summary tables for all affected users
@@ -229,13 +235,13 @@ func (ts *TransactionService) InsertTransactionsBulk(transactions []*Transaction
 				continue
 			}
 			if err := summaryService.UpdateSummaryTables(user, user, year); err != nil {
-				return err
+				return inserted, err
 			}
 			processedPairs[key] = struct{}{}
 		}
 	}
 
-	return nil
+	return inserted, nil
 }
 
 // GetRecentActivity returns recent karma transactions

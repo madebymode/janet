@@ -14,6 +14,12 @@ func NewBackfillService(db *V2DB) *BackfillService {
 	return &BackfillService{db: db}
 }
 
+// ValidUsernames checks both parties before a single malformed mention can
+// cause a bulk import to roll back.
+func (record *BackfillRecord) ValidUsernames() bool {
+	return isValidUsername(record.FromUser) && isValidUsername(record.ToUser)
+}
+
 // InsertBackfillRecord inserts a backfill record as a transaction
 func (bs *BackfillService) InsertBackfillRecord(record *BackfillRecord) error {
 	tx := &Transaction{
@@ -36,8 +42,14 @@ func (bs *BackfillService) InsertBackfillRecord(record *BackfillRecord) error {
 
 // InsertBackfillRecords inserts multiple backfill records efficiently using bulk insert
 func (bs *BackfillService) InsertBackfillRecords(records []*BackfillRecord) error {
+	_, err := bs.InsertBackfillRecordsWithCount(records)
+	return err
+}
+
+// InsertBackfillRecordsWithCount excludes duplicates skipped by ON CONFLICT.
+func (bs *BackfillService) InsertBackfillRecordsWithCount(records []*BackfillRecord) (int, error) {
 	if len(records) == 0 {
-		return nil
+		return 0, nil
 	}
 
 	// Convert backfill records to transactions
@@ -59,7 +71,7 @@ func (bs *BackfillService) InsertBackfillRecords(records []*BackfillRecord) erro
 	}
 
 	transactionService := NewTransactionService(bs.db)
-	return transactionService.InsertTransactionsBulk(transactions)
+	return transactionService.insertTransactionsBulk(transactions)
 }
 
 // GetBackfillStats returns statistics for backfill operations in a time range
